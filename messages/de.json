@@ -99,7 +99,13 @@
     "empty": "Keine Hinweise",
     "markAll": "Alle als gelesen markieren",
     "accept": "Annehmen",
-    "decline": "Ablehnen"
+    "decline": "Ablehnen",
+    "assignedTitle": "Test geplant",
+    "assignedBodyNoStart": "Deine Lehrkraft hat einen Test zum Thema „{themeName}“ zugewiesen ({tasksNumber} Aufgaben). Fällig: {dueAt}.",
+    "assignedBodyWithStart": "Deine Lehrkraft hat einen Test zum Thema „{themeName}“ zugewiesen ({tasksNumber} Aufgaben). Start: {startAt}. Fällig: {dueAt}.",
+    "reminderTitle": "Test zum Thema",
+    "reminderBody": "Schließe den Test zum Thema „{themeName}“ ab.",
+    "unknownTheme": "dem ausgewählten Thema"
   },
   "LanguageSwitcher": {
     "aria": "Sprache der Website",
@@ -2414,6 +2420,10 @@
       "title": "Oleksandra Dubrovina",
       "description": "Seite von Oleksandra Dubrovina: ein Multiplikationsrechner, der Code und eine Live-Demo."
     },
+    "internBut39": {
+      "title": "Dmytro But: Divisionsrechner",
+      "description": "Seite von Dmytro But: ein Divisionsrechner für zwei Zahlen, der Code und eine Live-Demo."
+    },
     "home": {
       "title": "Heute",
       "description": "Ein kurzer Plan für den Tag: Test, Simulator, Marathon, Lehrkraft oder Lehrbuch."
@@ -3284,6 +3294,12 @@
     "bankProblem": "Aufgabenheft",
     "taskTitle": "Aufgabe",
     "taskImageAlt": "Bild zur Aufgabe"
+  },
+  "MyCard": {
+    "name": "Dmytro But",
+    "task1": "Divisionsrechner: Division zweier Zahlen implementiert",
+    "codeLink": "Repository",
+    "liveLink": "Live-Demo"
   },
   "PracticeMultiplication": {
     "kicker": "Übungen",
