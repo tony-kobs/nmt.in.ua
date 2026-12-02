@@ -2665,6 +2665,7 @@
     "matchPick": "Choose",
     "submitAnswer": "Submit answer",
     "pasteBlocked": "Pasting is off in the simulator. Type the answer.",
+    "openFormatHint": "Numbers only: digits, one comma or dot, a minus at the start. For example: 12, -3,5 or 0.25.",
     "errors": {
       "unfinished": "Complete all tasks before finishing the test.",
       "invalidInput": "Invalid data.",
