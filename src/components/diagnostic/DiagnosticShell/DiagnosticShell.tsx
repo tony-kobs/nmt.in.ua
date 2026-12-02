@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/components/dashboard/LanguageSwitcher/LanguageSwitcher";
 import { SkipLink } from "@/components/ui/SkipLink";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { BrandWord } from "@/components/brand/BrandWord";
@@ -131,14 +132,17 @@ export function DiagnosticShell({
             {t("backHome")}
           </Link>
 
-          <Link href="/welcome" className={css.brand} aria-label={SITE_NAME} translate="no">
-            <span className={css.brandGlyph} aria-hidden>
-              <BrandMark />
-            </span>
-            <span className={css.brandName}>
-              <BrandWord />
-            </span>
-          </Link>
+          <div className={css.topbarActions}>
+            <LanguageSwitcher />
+            <Link href="/welcome" className={css.brand} aria-label={SITE_NAME} translate="no">
+              <span className={css.brandGlyph} aria-hidden>
+                <BrandMark />
+              </span>
+              <span className={css.brandName}>
+                <BrandWord />
+              </span>
+            </Link>
+          </div>
         </div>
 
         <main id="main-content" className={css.main} tabIndex={-1}>

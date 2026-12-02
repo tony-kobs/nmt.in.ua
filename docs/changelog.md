@@ -3,6 +3,17 @@
 Опис pull request — єдине місце, де це пишуть. Після мерджу в `dev` запис з’являється тут. Рядки для учня і викладача збираються в новини, коли реліз потрапляє в `main`. Посилання на скрінкаст з’являється лише після галочки «схвалено показувати». Гід для новачка — [онбординг](./onboarding.md) і [як робити задачу](./contributing.md); цей журнал туди не копіюється.
 
 <!-- changelog:entries -->
+### 2026-12-02 — feat: add language switcher to public pages (#381)
+
+- Для команди: Додано перемикач мови на публічні сторінки через DiagnosticShell та AuthShell. Перевикористано наявний LanguageSwitcher без зміни логіки локалізації. На /keep-account перемикач навмисно відсутній через ризик повторної обробки одноразового токена при router.refresh().
+- Для людей: —
+- Скрінкаст: не потрібен
+- Запис: —
+- Схвалено: ні
+- Автор: Romanna-Brych
+- Посилання на PR: https://github.com/tony-kobs/nmt.in.ua/pull/381
+<!-- released: no -->
+
 ### 2026-11-27 — feat: переклад сповіщень студента (uk/en/de) (#380)
 
 - Для команди: Тексти сповіщень учня («Заплановано тест», «Тест за темою») більше не захардкоджені українською в `studentNotes.ts`. - `src/modules/notifications/studentNotes.ts` — замість готового тексту зберігається ключ перекладу з параметрами (JSON у полі `body`). Додано `readNoteMessage` і `noteMessageValues`. - `src/components/dashboard/NotificationBell/NotificationBell.tsx` — перекладає сповіщення мовою інтерфейсу (`useLocale()` + `t()`). Старі сповіщення, збережені звичайним текстом, показуються як були. - `src/modules/sessions/types.ts` — `formatSessionStartTime` приймає `locale` (за замовчуванням `"uk"`), дати форматуються мовою інтерфейсу. - `messages/uk.json`, `en.json`, `de.json` — 6 нових ключів у `Notifications`. - `src/modules/notifications/studentNotes.test.ts` — 5 тестів: немає кирилиці у збереженому і в en/de після перекладу, старт/дедлайн, старі сповіщення. Міграція не потрібна: `body` — `TEXT`.
