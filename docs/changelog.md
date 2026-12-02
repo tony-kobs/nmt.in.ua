@@ -14,6 +14,17 @@
 - Посилання на PR: https://github.com/tony-kobs/nmt.in.ua/pull/381
 <!-- released: no -->
 
+### 2026-11-27 — feat: переклад сповіщень студента (uk/en/de) (#380)
+
+- Для команди: Тексти сповіщень учня («Заплановано тест», «Тест за темою») більше не захардкоджені українською в `studentNotes.ts`. - `src/modules/notifications/studentNotes.ts` — замість готового тексту зберігається ключ перекладу з параметрами (JSON у полі `body`). Додано `readNoteMessage` і `noteMessageValues`. - `src/components/dashboard/NotificationBell/NotificationBell.tsx` — перекладає сповіщення мовою інтерфейсу (`useLocale()` + `t()`). Старі сповіщення, збережені звичайним текстом, показуються як були. - `src/modules/sessions/types.ts` — `formatSessionStartTime` приймає `locale` (за замовчуванням `"uk"`), дати форматуються мовою інтерфейсу. - `messages/uk.json`, `en.json`, `de.json` — 6 нових ключів у `Notifications`. - `src/modules/notifications/studentNotes.test.ts` — 5 тестів: немає кирилиці у збереженому і в en/de після перекладу, старт/дедлайн, старі сповіщення. Міграція не потрібна: `body` — `TEXT`.
+- Для людей: Сповіщення «Заплановано тест» і «Тест за темою» тепер показуються мовою інтерфейсу — українською, англійською або німецькою, разом із датами. Назва теми лишається як у базі.
+- Скрінкаст: потрібен
+- Запис: https://drive.google.com/file/d/1rJkctUNmBwdxUw5jyGNLH87Fg_7abTr8/view?usp=sharing
+- Схвалено: ні
+- Автор: Dima-dev1
+- Посилання на PR: https://github.com/tony-kobs/nmt.in.ua/pull/380
+<!-- released: yes -->
+
 ### 2026-11-24 — Сторінка стажера /interns/BUT39 (#368)
 
 - Для команди: Сторінка стажера /interns/BUT39
@@ -23,7 +34,7 @@
 - Схвалено: ні
 - Автор: BUT39
 - Посилання на PR: https://github.com/tony-kobs/nmt.in.ua/pull/368
-<!-- released: no -->
+<!-- released: yes -->
 
 ### 2026-11-24 — Публічні сторінки тем НМТ для пошуку (#371)
 
@@ -1107,6 +1118,10 @@
 ## Новини для сайту
 
 <!-- changelog:news -->
+### 2026-11-29 — [реліз #382](https://github.com/tony-kobs/nmt.in.ua/pull/382)
+
+- [feat: переклад сповіщень студента (uk/en/de)](https://github.com/tony-kobs/nmt.in.ua/pull/380) — Сповіщення «Заплановано тест» і «Тест за темою» тепер показуються мовою інтерфейсу — українською, англійською або німецькою, разом із датами. Назва теми лишається як у базі.
+
 ### 2026-11-24 — [реліз #377](https://github.com/tony-kobs/nmt.in.ua/pull/377)
 
 - [Публічні сторінки тем НМТ для пошуку](https://github.com/tony-kobs/nmt.in.ua/pull/371) — На вітальній внизу зʼявилось «Теми НМТ». Можна відкрити тему, прочитати короткий опис і, коли в базі є офіційні завдання, подивитись два-три приклади без відповіді. Кнопка веде в кабінет на тест за цією темою.
