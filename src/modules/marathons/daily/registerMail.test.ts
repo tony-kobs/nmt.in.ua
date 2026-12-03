@@ -21,6 +21,15 @@ const student: AuthUser = {
   emailVerifyRequired: true,
 };
 
+const quietAttach = async () => ({
+  claimed: false,
+  taskSessions: 0,
+  taskMappings: 0,
+  selfScores: 0,
+  skippedSessions: 0,
+  pendingGuestRows: 0,
+});
+
 function joinForm(): FormData {
   const form = new FormData();
   form.set("slug", "math-5");
@@ -47,6 +56,10 @@ test("marathon join sends the verification letter before check-email", async () 
           assert.equal(input.email, "pupil@school.ua");
           return student;
         },
+        attachGuestDiagnostic: async (userId) => {
+          events.push(`attach:${userId}`);
+          return quietAttach();
+        },
         joinParticipant: async (marathonId, userId) => {
           events.push(`join:${marathonId}:${userId}`);
         },
@@ -70,6 +83,7 @@ test("marathon join sends the verification letter before check-email", async () 
   assert.deepEqual(events, [
     "marathon",
     "user",
+    "attach:77",
     "join:5:77",
     "mail:pupil@school.ua",
     "return:/marathon/math-5/map",
@@ -83,6 +97,7 @@ test("marathon join points at resend when the first letter does not leave", asyn
       registerMarathonAction(joinForm(), {
         loadMarathon: async () => ({ id: 5, status: "active" }),
         createUser: async () => student,
+        attachGuestDiagnostic: quietAttach,
         joinParticipant: async () => {},
         sendVerificationMail: async () => ({ ok: false }),
         rememberReturn: async () => {},
@@ -134,6 +149,7 @@ test("draft registration returns to the public waiting page", async () => {
       registerMarathonAction(joinForm(), {
         loadMarathon: async () => ({ id: 5, status: "draft" }),
         createUser: async () => student,
+        attachGuestDiagnostic: quietAttach,
         joinParticipant: async () => {},
         sendVerificationMail: async () => ({ ok: true }),
         rememberReturn: async (path) => {
@@ -161,6 +177,7 @@ test("active registration before the start returns to the waiting page", async (
           daysCount: 3,
         }),
         createUser: async () => student,
+        attachGuestDiagnostic: quietAttach,
         joinParticipant: async () => {},
         sendVerificationMail: async () => ({ ok: true }),
         rememberReturn: async (path) => {

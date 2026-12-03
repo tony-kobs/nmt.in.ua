@@ -7,6 +7,10 @@ import { loginCandidatesFromEmail } from "@/modules/auth/loginFromEmail";
 import { hashPassword } from "@/modules/auth/password";
 import { CreateUserError, insertUserOnConnection } from "@/modules/auth/users";
 import { validateRegistrationInput, type RegistrationFieldError } from "@/modules/auth/validateRegistration";
+import {
+  attachGuestDiagnostic,
+  rememberGuestDiagnostic,
+} from "@/modules/diagnostic/attachGuestDiagnostic";
 import { validateParentInviteToken } from "@/validations/parentInviteValidation";
 
 export type RegisterParentResult =
@@ -16,6 +20,7 @@ export type RegisterParentResult =
 type Deps = {
   getConnection: () => Promise<SqlConnection>;
   sendVerificationMail: typeof sendRegistrationVerificationMail;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
 };
 
 async function loadConnection(): Promise<SqlConnection> {
@@ -108,7 +113,10 @@ export async function registerParentFromInvite(
     connection?.release();
   }
 
-  // No session here: existing email verification must succeed before sign-in.
+  // Same browser as a guest diagnostic: keep the result even if the
+  // confirmation link is opened somewhere else. No session yet.
+  await rememberGuestDiagnostic(created.id, deps.attachGuestDiagnostic);
+
   let verificationSent = false;
   try {
     verificationSent = (await deps.sendVerificationMail({
