@@ -3,8 +3,10 @@
 import { redirect } from "next/navigation";
 
 import { safeInternalPath } from "@/lib/safeInternalPath";
-import { claimGuestProgress } from "@/modules/diagnostic/claimGuestProgress";
-import { clearGuestCookie } from "./guestToken";
+import {
+  attachGuestDiagnostic,
+  rememberGuestDiagnostic,
+} from "@/modules/diagnostic/attachGuestDiagnostic";
 import { verifyPassword } from "./password";
 import {
   clearSessionCookie,
@@ -81,6 +83,7 @@ type LoginActionDeps = {
   setSessionCookie?: typeof setSessionCookie;
   redirectTo?: (path: string) => never;
   cancelDeletion?: (userId: number) => Promise<void>;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
 };
 
 export async function loginAction(
@@ -140,6 +143,7 @@ export async function loginAction(
       console.error("login: attribution failed", error);
     }
   }
+  await rememberGuestDiagnostic(user.id, deps.attachGuestDiagnostic);
   const destination = user.role === "parent" ? parentAfterLoginPath(nextPath) : nextPath;
   if (deps.redirectTo) return deps.redirectTo(destination);
   redirect(destination);
@@ -153,8 +157,7 @@ export async function loginAction(
 type RegisterActionDeps = {
   createUser?: typeof createUser;
   sendVerificationMail?: typeof sendRegistrationVerificationMail;
-  claimGuestProgress?: typeof claimGuestProgress;
-  clearGuestCookie?: typeof clearGuestCookie;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
   redirectTo?: (path: string) => never;
 };
 
@@ -237,18 +240,7 @@ export async function registerAction(
     }
   }
 
-  if (role === "student" && formData.get("from") === "diagnostic") {
-    try {
-      const claim = deps.claimGuestProgress ?? claimGuestProgress;
-      const result = await claim(userId);
-      if (result.claimed) {
-        const clearGuest = deps.clearGuestCookie ?? clearGuestCookie;
-        await clearGuest();
-      }
-    } catch (error) {
-      console.error("registerAction: claimGuestProgress failed", error);
-    }
-  }
+  await rememberGuestDiagnostic(userId, deps.attachGuestDiagnostic);
 
   let mailed = false;
   try {
@@ -445,30 +437,49 @@ export type VerifyEmailActionState =
   | { status: "ok" }
   | { status: "error"; code: "invalid" | "expired" | "used" | "generic" };
 
+type VerifyEmailDeps = {
+  consumeAuthToken?: typeof consumeAuthToken;
+  findUserById?: typeof findUserById;
+  markEmailVerified?: typeof markEmailVerified;
+  recordLoginPresence?: typeof recordLoginPresence;
+  setSessionCookie?: typeof setSessionCookie;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
+};
+
 /** Call from the client (or a Route Handler). Cookie writes fail in RSC render. */
 export async function verifyEmailAction(
   token: string,
+  deps: VerifyEmailDeps = {},
 ): Promise<VerifyEmailActionState> {
+  const consume = deps.consumeAuthToken ?? consumeAuthToken;
+  const findUser = deps.findUserById ?? findUserById;
+  const markVerified = deps.markEmailVerified ?? markEmailVerified;
+  const recordPresence = deps.recordLoginPresence ?? recordLoginPresence;
+  const openSession = deps.setSessionCookie ?? setSessionCookie;
   try {
-    const consumed = await consumeAuthToken(token, "email_verify");
+    const consumed = await consume(token, "email_verify");
     if (!consumed.ok) {
       // Strict Mode / email prefetch can consume the token twice in one click.
       // If the account is already verified, treat a reused link as success.
       if (consumed.code === "used" && consumed.userId) {
-        const user = await findUserById(consumed.userId);
+        const user = await findUser(consumed.userId);
         if (user?.emailVerified && !user.isBanned) {
-          await recordLoginPresence(user.id);
-          await setSessionCookie(user);
+          await recordPresence(user.id);
+          await openSession(user);
+          await rememberGuestDiagnostic(user.id, deps.attachGuestDiagnostic);
           return { status: "ok" };
         }
       }
       return { status: "error", code: consumed.code };
     }
-    await markEmailVerified(consumed.userId);
-    const user = await findUserById(consumed.userId);
+    await markVerified(consumed.userId);
+    const user = await findUser(consumed.userId);
     if (user && !user.isBanned) {
-      await recordLoginPresence(user.id);
-      await setSessionCookie(user);
+      await recordPresence(user.id);
+      await openSession(user);
+    }
+    if (user) {
+      await rememberGuestDiagnostic(user.id, deps.attachGuestDiagnostic);
     }
     return { status: "ok" };
   } catch (error) {

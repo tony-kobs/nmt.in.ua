@@ -43,8 +43,8 @@ export type RegisterAttribution = {
 type RegisterFormProps = {
   nextPath: string;
   role: RegisterRole;
-  /** Set when arriving via `/register?from=diagnostic` — lets `registerAction`
-   * claim the guest's diagnostic progress after a successful signup. */
+  /** Set when arriving via `/register?from=diagnostic` or the login tab on
+   * that same visit. Copy only: the result is saved from the guest cookie. */
   from?: "diagnostic";
   attribution?: RegisterAttribution | null;
 };

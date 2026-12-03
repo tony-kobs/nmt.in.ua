@@ -7,6 +7,15 @@ import type { AuthUser } from "./types";
 
 const IDLE: RegisterActionState = { status: "idle" };
 
+const quietAttach = async () => ({
+  claimed: false,
+  taskSessions: 0,
+  taskMappings: 0,
+  selfScores: 0,
+  skippedSessions: 0,
+  pendingGuestRows: 0,
+});
+
 function formDataWith(fields: Record<string, string>): FormData {
   const formData = new FormData();
   for (const [key, value] of Object.entries(fields)) {
@@ -82,6 +91,7 @@ test("public registration cannot create a parent through a submitted role", asyn
         assert.equal(input.termsAccepted, true);
         return createdStudent;
       },
+      attachGuestDiagnostic: quietAttach,
       sendVerificationMail: async () => ({ ok: true }),
       redirectTo: (path) => { throw new Redirected(path); },
     }),
@@ -100,6 +110,10 @@ test("registerAction sends the verification letter before leaving for check-emai
             events.push("user");
             return { ...createdStudent, role };
           },
+          attachGuestDiagnostic: async (userId) => {
+            events.push(`attach:${userId}`);
+            return quietAttach();
+          },
           sendVerificationMail: async (mail) => {
             events.push(`mail:${mail.email}`);
             assert.equal(mail.userId, 42);
@@ -115,6 +129,7 @@ test("registerAction sends the verification letter before leaving for check-emai
     );
     assert.deepEqual(events, [
       "user",
+      "attach:42",
       "mail:maria@example.com",
       "redirect:/register/check-email?email=maria%40example.com",
     ]);
@@ -130,9 +145,9 @@ test("registerAction tells the student to resend when the first letter does not 
           events.push("user");
           return createdStudent;
         },
-        claimGuestProgress: async (userId) => {
-          events.push(`claim:${userId}`);
-          return { claimed: false, taskSessions: 0, taskMappings: 0, selfScores: 0 };
+        attachGuestDiagnostic: async (userId) => {
+          events.push(`attach:${userId}`);
+          return quietAttach();
         },
         sendVerificationMail: async () => {
           events.push("mail");
@@ -154,7 +169,7 @@ test("registerAction tells the student to resend when the first letter does not 
   );
   assert.deepEqual(events, [
     "user",
-    "claim:42",
+    "attach:42",
     "mail",
     "/register/check-email?email=maria%40example.com&mail=failed",
   ]);
@@ -188,11 +203,33 @@ test("registerAction maps email_taken and skips a taken generated login", async 
           assert.equal(input.login, "maria2");
           return createdStudent;
         },
+        attachGuestDiagnostic: quietAttach,
         sendVerificationMail: async () => ({ ok: true }),
         redirectTo: (path) => {
           throw new Redirected(path);
         },
       }),
     (error: unknown) => error instanceof Redirected,
+  );
+});
+
+test("registerAction still sends the letter when saving the diagnostic fails", async () => {
+  await assert.rejects(
+    () =>
+      registerAction(IDLE, registrationForm("student"), {
+        createUser: async () => createdStudent,
+        attachGuestDiagnostic: async () => {
+          throw new Error("db down");
+        },
+        sendVerificationMail: async () => ({ ok: true }),
+        redirectTo: (path) => {
+          throw new Redirected(path);
+        },
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof Redirected);
+      assert.equal(error.path, "/register/check-email?email=maria%40example.com");
+      return true;
+    },
   );
 });
