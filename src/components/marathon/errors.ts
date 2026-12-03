@@ -24,6 +24,7 @@ const KNOWN = [
   "loginTaken",
   "emailTaken",
   "reservedLogin",
+  "termsRequired",
 ] as const;
 
 type KnownError = (typeof KNOWN)[number];

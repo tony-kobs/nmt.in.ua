@@ -1641,7 +1641,8 @@
       "passwordMismatch": "Die Passwörter stimmen nicht überein.",
       "loginTaken": "Dieser Login ist schon vergeben.",
       "emailTaken": "Diese E-Mail ist schon registriert.",
-      "reservedLogin": "Dieser Login ist reserviert."
+      "reservedLogin": "Dieser Login ist reserviert.",
+      "termsRequired": "Setze das Häkchen: die Zustimmung zu den Nutzungsregeln und zur Datenschutzerklärung ist nötig."
     }
   },
   "MarathonLeaderboard": {
@@ -1862,6 +1863,8 @@
       "teachers": "Lehrkraft",
       "faq": "Fragen",
       "topics": "NMT-Themen",
+      "rules": "Regeln",
+      "privacy": "Datenschutz",
       "login": "Anmelden",
       "register": "Konto erstellen",
       "cabinet": "Arbeitsbereich"
@@ -2128,6 +2131,7 @@
     "password": "Passwort",
     "passwordHint": "Mindestens {min} Zeichen.",
     "passwordConfirm": "Passwort bestätigen",
+    "termsConsent": "Ich stimme den <rules>Nutzungsregeln</rules> und der <privacy>Datenschutzerklärung</privacy> zu.",
     "submitting": "Wird erstellt…",
     "submit": "Registrieren",
     "haveAccount": "Bereits ein Konto?",
@@ -2143,6 +2147,7 @@
       "loginTaken": "Dieser Login ist bereits vergeben.",
       "emailTaken": "Diese E-Mail wird bereits verwendet.",
       "reservedLogin": "Dieser Login ist für Demos reserviert.",
+      "termsRequired": "Setze das Häkchen: die Zustimmung zu den Nutzungsregeln und zur Datenschutzerklärung ist nötig.",
       "serverError": "Konto konnte nicht erstellt werden. Bitte später erneut versuchen."
     },
     "roleLabel": "Wer registriert sich?",
@@ -2401,6 +2406,55 @@
     "countLeadUnknown": "Eine kurze Beschreibung von „{name}“ wird noch vorbereitet.",
     "levels": "Stufen: {levels}."
   },
+  "Legal": {
+    "also": "Siehe auch",
+    "rules": {
+      "title": "Nutzungsregeln",
+      "lead": "Diese Regeln gelten für LevelUP (nmt.in.ua), ein Lernkabinett zur Vorbereitung auf die NMT in Mathematik.",
+      "updated": "Fassung vom 3. Dezember 2026.",
+      "sections": {
+        "account": {
+          "title": "Konto",
+          "body": "Um ein Kabinett zu erstellen, gib Name, E-Mail und Passwort an und setze das Häkchen zur Zustimmung zu diesen Regeln und zur Datenschutzerklärung. Das Passwort kennst nur du. Ein Konto gehört einer Person — gib es nicht weiter."
+        },
+        "study": {
+          "title": "Lernen",
+          "body": "Im Kabinett gibt es Tests nach Themen, einen Simulator, ein Lehrbuch, einen Marathon und Ergebnisse. Das ist Training, nicht die offizielle Prüfung. Die NMT führt das Ukrainische Zentrum für Bildungsqualität durch."
+        },
+        "conduct": {
+          "title": "So nutzt du die Seite",
+          "body": "Versuche nicht, in ein fremdes Konto zu kommen, die Seite zu stören oder Daten anderer Menschen zu sammeln. Eine Lehrkraft sieht Ergebnisse nur der eigenen Schüler. Eltern sehen nur das Kind, das die Einladung geschickt hat."
+        },
+        "changes": {
+          "title": "Änderungen",
+          "body": "Der Text auf dieser Seite kann aktualisiert werden. Eine neue Fassung gilt ab der Veröffentlichung. Wenn du die Seite danach weiter nutzt, stimmst du den aktualisierten Regeln zu."
+        }
+      }
+    },
+    "privacy": {
+      "title": "Datenschutzerklärung",
+      "lead": "Hier steht, welche Daten LevelUP (nmt.in.ua) speichert und warum. Das ist ein Lernprojekt, keine Kundendatenbank zum Verkauf.",
+      "updated": "Fassung vom 3. Dezember 2026.",
+      "sections": {
+        "data": {
+          "title": "Welche Daten",
+          "body": "Name, E-Mail, Passwort-Hash und Rolle im Kabinett. Danach Testergebnisse, Zeit der Versuche und Fortschritt. Wenn du es einschaltest: Profilfoto, Telegram, E-Mail und Hinweise. Ein Promocode und ein Lehrkraft-Link werden gespeichert, damit der Zugang aufgeht und die Verknüpfung entsteht."
+        },
+        "purpose": {
+          "title": "Wozu",
+          "body": "Um das Kabinett zu erstellen, die E-Mail zu bestätigen, das Passwort zurückzusetzen und dir den Fortschritt zu zeigen. Hinweise gehen nur, wenn du sie eingeschaltet hast. Der Zeitpunkt der Zustimmung zu den Regeln und zu dieser Erklärung bleibt im Konto."
+        },
+        "sharing": {
+          "title": "Wer sie erhält",
+          "body": "Daten werden nicht verkauft. Die Bestätigungsmail geht über einen Mail-Dienst. Telegram-Nachrichten nur, wenn du den Bot selbst verbindest."
+        },
+        "retention": {
+          "title": "Wie lange",
+          "body": "Solange das Konto besteht. Das Löschen nimmt den Zugang zum Kabinett. Sitzung, Sprache, Promocode und Lehrkraft-Link bleiben in Cookies: die Sitzung, solange du im Kabinett bist, die Sprache, damit wir nicht erneut fragen, Promocode und Link etwa 30 Tage."
+        }
+      }
+    }
+  },
   "Metadata": {
     "welcome": {
       "title": "NMT-Vorbereitung in Mathematik",
@@ -2439,6 +2493,14 @@
     "register": {
       "title": "Registrierung",
       "description": "Erstelle ein Schülerkonto bei LevelUP: Name, E-Mail und Passwort."
+    },
+    "rules": {
+      "title": "Nutzungsregeln",
+      "description": "Nutzungsregeln für das Lernkabinett LevelUP zur Vorbereitung auf die NMT in Mathematik."
+    },
+    "privacy": {
+      "title": "Datenschutzerklärung",
+      "description": "Welche Daten LevelUP speichert, warum sie nötig sind und wie lange sie im Konto bleiben."
     },
     "teacherRegister": {
       "title": "Registrierung für Lehrkräfte",

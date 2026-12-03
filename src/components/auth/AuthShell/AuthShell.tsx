@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
+import { LanguageSwitcher } from "@/components/dashboard/LanguageSwitcher/LanguageSwitcher";
 import { SkipLink } from "@/components/ui/SkipLink";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { BrandWord } from "@/components/brand/BrandWord";
@@ -16,10 +17,17 @@ type AuthShellProps = {
   };
   /** Extra content under the marketing lead (e.g. register role picker). */
   asideExtra?: ReactNode;
+  /** Disable on pages whose render consumes a one-time token. */
+  showLanguageSwitcher?: boolean;
 };
 
 /** Shared frame for /login and /register: aurora background, brand, marketing column. */
-export async function AuthShell({ children, aside, asideExtra }: AuthShellProps) {
+export async function AuthShell({
+  children,
+  aside,
+  asideExtra,
+  showLanguageSwitcher = true,
+}: AuthShellProps) {
   const t = await getTranslations("AuthShared");
   const tCommon = await getTranslations("Common");
   const title = aside?.title ?? t("asideTitle");
@@ -75,14 +83,17 @@ export async function AuthShell({ children, aside, asideExtra }: AuthShellProps)
             {t("backHome")}
           </Link>
 
-          <Link href="/" className={css.brand} aria-label={SITE_NAME} translate="no">
-            <span className={css.brandGlyph} aria-hidden>
-              <BrandMark />
-            </span>
-            <span className={css.brandName}>
-              <BrandWord />
-            </span>
-          </Link>
+          <div className={css.topbarActions}>
+            {showLanguageSwitcher ? <LanguageSwitcher /> : null}
+            <Link href="/" className={css.brand} aria-label={SITE_NAME} translate="no">
+              <span className={css.brandGlyph} aria-hidden>
+                <BrandMark />
+              </span>
+              <span className={css.brandName}>
+                <BrandWord />
+              </span>
+            </Link>
+          </div>
         </div>
 
         <div className={css.layout}>

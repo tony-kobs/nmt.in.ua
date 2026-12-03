@@ -1,56 +1,183 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+
 import type { SqlConnection } from "@/lib/db/mysql";
 import { claimGuestProgress } from "./claimGuestProgress";
 
-type Row = {
+const GUEST_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const GUEST_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+type SessionRow = {
+  id: number;
   user_id: number | null;
   guest_token: string | null;
+  session_type: number;
+  tasks_number: number | string;
+  right_number: number | string;
+  session_status: number | string;
   expire_time?: number;
 };
 
-/**
- * A tiny in-memory stand-in for the 3 claimed tables, applying the same
- * `guest_token = ? AND user_id IS NULL` semantics as the real UPDATEs, so
- * replay-safety and cross-guest isolation are verified against real
- * row-level state transitions rather than just call counts.
- */
-function makeDb(rows: { taskSessions: Row[]; tasksToSession: Row[]; selfScores: Row[] }) {
-  function claim(table: Row[], newUserId: number, guestToken: string): number {
-    let affected = 0;
-    for (const row of table) {
-      if (row.guest_token === guestToken && row.user_id === null) {
-        row.user_id = newUserId;
-        row.guest_token = null;
-        affected += 1;
-      }
-    }
-    return affected;
-  }
+type MappingRow = {
+  session_id: number;
+  user_id: number | null;
+  guest_token: string | null;
+  status: number | string;
+  task_id: number | null;
+};
 
+type ScoreRow = {
+  user_id: number | null;
+  guest_token: string | null;
+  score: number;
+  source: string;
+  theme_id: number | null;
+};
+
+function finishedSession(patch: Partial<SessionRow> = {}): SessionRow {
+  return {
+    id: 1,
+    user_id: null,
+    guest_token: GUEST_A,
+    session_type: 5,
+    tasks_number: 2,
+    right_number: 1,
+    session_status: 1,
+    expire_time: 1_700_086_400,
+    ...patch,
+  };
+}
+
+function answers(sessionId: number, guest = GUEST_A): MappingRow[] {
+  return [
+    { session_id: sessionId, user_id: null, guest_token: guest, status: 1, task_id: 10 },
+    { session_id: sessionId, user_id: null, guest_token: guest, status: -1, task_id: 11 },
+  ];
+}
+
+function makeDb(rows: {
+  sessions: SessionRow[];
+  mappings: MappingRow[];
+  scores: ScoreRow[];
+}) {
+  const statements: string[] = [];
   let rolledBack = false;
   let committed = false;
   let released = false;
-  let failOnSecondUpdate = false;
-  let updateCount = 0;
+  let failOn = "";
+  let updates = 0;
 
   const connection: SqlConnection = {
     beginTransaction: async () => {},
-    query: async () => [],
+    query: async <T>(sql: string, params: unknown[] = []): Promise<T[]> => {
+      statements.push(sql);
+      if (sql.includes("COUNT(*)")) {
+        const token = String(params[0]);
+        return [
+          {
+            sessions: rows.sessions.filter((row) => row.guest_token === token && row.user_id === null).length,
+            mappings: rows.mappings.filter((row) => row.guest_token === token && row.user_id === null).length,
+          },
+        ] as T[];
+      }
+      if (sql.includes("FROM task_sessions")) {
+        const token = String(params[0]);
+        return rows.sessions
+          .filter(
+            (row) =>
+              row.guest_token === token &&
+              row.user_id === null &&
+              row.session_type === 5,
+          )
+          .map((row) => ({
+            id: row.id,
+            tasksNumber: row.tasks_number,
+            rightNumber: row.right_number,
+            sessionStatus: row.session_status,
+          })) as T[];
+      }
+      if (sql.includes("FROM tasks2session")) {
+        const token = String(params[0]);
+        const ids = new Set((params.slice(1) as number[]).map(Number));
+        return rows.mappings
+          .filter(
+            (row) =>
+              row.guest_token === token &&
+              row.user_id === null &&
+              ids.has(row.session_id),
+          )
+          .map((row) => ({
+            sessionId: row.session_id,
+            status: row.status,
+            taskId: row.task_id,
+          })) as T[];
+      }
+      if (sql.includes("FROM quiz_tasks")) {
+        const ids = new Set((params as number[]).map(Number));
+        const known = new Set(
+          rows.mappings
+            .map((row) => row.task_id)
+            .filter((id): id is number => id !== null && id > 0),
+        );
+        return [...ids].filter((id) => known.has(id)).map((id) => ({ id })) as T[];
+      }
+      return [];
+    },
     execute: async (sql: string, params: unknown[] = []) => {
-      const [newUserId, guestToken] = params as [number, string];
-      updateCount += 1;
-      if (failOnSecondUpdate && updateCount === 2) {
+      statements.push(sql);
+      updates += 1;
+      if (failOn && sql.includes(failOn) && updates > 0) {
         throw new Error("simulated DB failure mid-claim");
       }
+      const userId = Number(params[0]);
+      const token = String(params[1]);
       if (sql.includes("UPDATE task_sessions")) {
-        return { insertId: 0, affectedRows: claim(rows.taskSessions, newUserId, guestToken) };
+        const ids = new Set((params.slice(2) as number[]).map(Number));
+        let affected = 0;
+        for (const row of rows.sessions) {
+          if (
+            row.guest_token === token &&
+            row.user_id === null &&
+            row.session_type === 5 &&
+            ids.has(row.id)
+          ) {
+            row.user_id = userId;
+            row.guest_token = null;
+            affected += 1;
+          }
+        }
+        return { insertId: 0, affectedRows: affected };
       }
       if (sql.includes("UPDATE tasks2session")) {
-        return { insertId: 0, affectedRows: claim(rows.tasksToSession, newUserId, guestToken) };
+        const ids = new Set((params.slice(2) as number[]).map(Number));
+        let affected = 0;
+        for (const row of rows.mappings) {
+          if (row.guest_token === token && row.user_id === null && ids.has(row.session_id)) {
+            row.user_id = userId;
+            row.guest_token = null;
+            affected += 1;
+          }
+        }
+        return { insertId: 0, affectedRows: affected };
       }
       if (sql.includes("UPDATE user_self_scores")) {
-        return { insertId: 0, affectedRows: claim(rows.selfScores, newUserId, guestToken) };
+        let affected = 0;
+        for (const row of rows.scores) {
+          const overall = row.source === "diagnostic_overall" && row.theme_id === null;
+          const topic = row.source === "pre_topic" && row.theme_id !== null && row.theme_id > 0;
+          if (
+            row.guest_token === token &&
+            row.user_id === null &&
+            row.score >= 1 &&
+            row.score <= 10 &&
+            (overall || topic)
+          ) {
+            row.user_id = userId;
+            row.guest_token = null;
+            affected += 1;
+          }
+        }
+        return { insertId: 0, affectedRows: affected };
       }
       return { insertId: 0, affectedRows: 0 };
     },
@@ -68,8 +195,9 @@ function makeDb(rows: { taskSessions: Row[]; tasksToSession: Row[]; selfScores: 
   return {
     connection,
     rows,
-    setFailOnSecondUpdate: (value: boolean) => {
-      failOnSecondUpdate = value;
+    statements,
+    failWhenSqlIncludes(fragment: string) {
+      failOn = fragment;
     },
     isCommitted: () => committed,
     isRolledBack: () => rolledBack,
@@ -77,126 +205,217 @@ function makeDb(rows: { taskSessions: Row[]; tasksToSession: Row[]; selfScores: 
   };
 }
 
-test("returns claimed:false and touches nothing when there is no guest cookie", async () => {
-  const db = makeDb({ taskSessions: [], tasksToSession: [], selfScores: [] });
-  const result = await claimGuestProgress(99, {
+function claim(rows: Parameters<typeof makeDb>[0], token: string | null, userId = 42) {
+  const db = makeDb(rows);
+  const result = claimGuestProgress(userId, {
     getConnection: async () => db.connection,
+    getGuestToken: async () => token,
+  });
+  return { db, result };
+}
+
+test("does nothing when there is no guest cookie", async () => {
+  let opened = false;
+  const result = await claimGuestProgress(99, {
+    getConnection: async () => {
+      opened = true;
+      throw new Error("no connection");
+    },
     getGuestToken: async () => null,
   });
-  assert.deepEqual(result, {
-    claimed: false,
-    taskSessions: 0,
-    taskMappings: 0,
-    selfScores: 0,
-  });
+  assert.equal(result.claimed, false);
+  assert.equal(opened, false);
 });
 
-test("atomically transfers task_sessions, tasks2session, and user_self_scores to the new user", async () => {
-  const db = makeDb({
-    taskSessions: [{ user_id: null, guest_token: "guest-a" }],
-    tasksToSession: [
-      { user_id: null, guest_token: "guest-a" },
-      { user_id: null, guest_token: "guest-a" },
-    ],
-    selfScores: [{ user_id: null, guest_token: "guest-a" }],
-  });
-
+test("rejects a guest id that was not minted as a UUID", async () => {
+  let opened = false;
   const result = await claimGuestProgress(42, {
-    getConnection: async () => db.connection,
+    getConnection: async () => {
+      opened = true;
+      throw new Error("no connection");
+    },
     getGuestToken: async () => "guest-a",
   });
-
-  assert.equal(result.claimed, true);
-  assert.equal(result.taskSessions, 1);
-  assert.equal(result.taskMappings, 2);
-  assert.equal(result.selfScores, 1);
-  assert.ok(db.rows.taskSessions.every((r) => r.user_id === 42 && r.guest_token === null));
-  assert.ok(db.rows.tasksToSession.every((r) => r.user_id === 42 && r.guest_token === null));
-  assert.ok(db.rows.selfScores.every((r) => r.user_id === 42 && r.guest_token === null));
-  assert.ok(db.isCommitted());
+  assert.equal(result.claimed, false);
+  assert.equal(opened, false);
 });
 
-test("replaying the same claim is a safe no-op (affectedRows: 0)", async () => {
-  const db = makeDb({
-    taskSessions: [{ user_id: null, guest_token: "guest-a" }],
-    tasksToSession: [],
-    selfScores: [],
+test("rejects a non-positive account id before reading the cookie", async () => {
+  let read = false;
+  const result = await claimGuestProgress(0, {
+    getConnection: async () => {
+      throw new Error("no connection");
+    },
+    getGuestToken: async () => {
+      read = true;
+      return GUEST_A;
+    },
   });
+  assert.equal(result.claimed, false);
+  assert.equal(read, false);
+});
 
-  await claimGuestProgress(42, {
+test("transfers a finished diagnostic, its answers and a valid self-score", async () => {
+  const { db, result } = claim(
+    {
+      sessions: [finishedSession()],
+      mappings: answers(1),
+      scores: [
+        { user_id: null, guest_token: GUEST_A, score: 7, source: "diagnostic_overall", theme_id: null },
+        { user_id: null, guest_token: GUEST_A, score: 11, source: "diagnostic_overall", theme_id: null },
+        { user_id: null, guest_token: GUEST_A, score: 4, source: "diagnostic_overall", theme_id: 3 },
+      ],
+    },
+    GUEST_A,
+  );
+  const saved = await result;
+  assert.equal(saved.claimed, true);
+  assert.equal(saved.taskSessions, 1);
+  assert.equal(saved.taskMappings, 2);
+  assert.equal(saved.selfScores, 1);
+  assert.equal(saved.skippedSessions, 0);
+  assert.equal(saved.pendingGuestRows, 0);
+  assert.equal(db.rows.sessions[0]!.user_id, 42);
+  assert.equal(db.rows.sessions[0]!.guest_token, null);
+  assert.equal(db.rows.sessions[0]!.expire_time, 1_700_086_400);
+  assert.ok(db.rows.mappings.every((row) => row.user_id === 42 && row.guest_token === null));
+  assert.equal(db.rows.scores[0]!.user_id, 42);
+  assert.equal(db.rows.scores[1]!.guest_token, GUEST_A);
+  assert.equal(db.rows.scores[2]!.guest_token, GUEST_A);
+  assert.ok(db.isCommitted());
+  const sessionUpdate = db.statements.find((sql) => sql.includes("UPDATE task_sessions"));
+  assert.ok(sessionUpdate);
+  assert.match(sessionUpdate!, /session_type = 5/);
+  assert.doesNotMatch(sessionUpdate!, /expire_time/);
+});
+
+test("keeps an older diagnostic already stored on the account", async () => {
+  const { db, result } = claim(
+    {
+      sessions: [
+        finishedSession({ id: 8, user_id: 42, guest_token: null }),
+        finishedSession({ id: 9 }),
+      ],
+      mappings: answers(9),
+      scores: [],
+    },
+    GUEST_A,
+  );
+  const saved = await result;
+  assert.equal(saved.taskSessions, 1);
+  assert.equal(db.rows.sessions[0]!.id, 8);
+  assert.equal(db.rows.sessions[0]!.user_id, 42);
+  assert.equal(db.rows.sessions[1]!.user_id, 42);
+  assert.equal(db.rows.sessions[1]!.id, 9);
+});
+
+test("leaves a tampered finished score on the guest and still saves a valid one", async () => {
+  const { db, result } = claim(
+    {
+      sessions: [
+        finishedSession({ id: 1, right_number: 9 }),
+        finishedSession({ id: 2 }),
+      ],
+      mappings: [...answers(1), ...answers(2)],
+      scores: [],
+    },
+    GUEST_A,
+  );
+  const saved = await result;
+  assert.equal(saved.skippedSessions, 1);
+  assert.equal(saved.taskSessions, 1);
+  assert.ok(saved.pendingGuestRows > 0);
+  const skipped = db.rows.sessions.find((row) => row.id === 1);
+  const kept = db.rows.sessions.find((row) => row.id === 2);
+  assert.equal(skipped!.guest_token, GUEST_A);
+  assert.equal(skipped!.user_id, null);
+  assert.equal(kept!.user_id, 42);
+  assert.equal(kept!.guest_token, null);
+});
+
+test("replaying the same claim does not move the row again", async () => {
+  const rows = {
+    sessions: [finishedSession()],
+    mappings: answers(1),
+    scores: [],
+  };
+  const db = makeDb(rows);
+  const deps = {
     getConnection: async () => db.connection,
-    getGuestToken: async () => "guest-a",
-  });
-
-  const replay = await claimGuestProgress(42, {
-    getConnection: async () => db.connection,
-    getGuestToken: async () => "guest-a",
-  });
-
+    getGuestToken: async () => GUEST_A,
+  };
+  await claimGuestProgress(42, deps);
+  const replay = await claimGuestProgress(42, deps);
   assert.equal(replay.claimed, false);
   assert.equal(replay.taskSessions, 0);
-  // Still owned by the first claim, not double-counted or reassigned.
-  assert.equal(db.rows.taskSessions[0]!.user_id, 42);
+  assert.equal(rows.sessions[0]!.user_id, 42);
 });
 
-test("guest B's rows are never touched by guest A's claim", async () => {
-  const db = makeDb({
-    taskSessions: [
-      { user_id: null, guest_token: "guest-a" },
-      { user_id: null, guest_token: "guest-b" },
-    ],
-    tasksToSession: [],
-    selfScores: [],
-  });
-
-  await claimGuestProgress(42, {
-    getConnection: async () => db.connection,
-    getGuestToken: async () => "guest-a",
-  });
-
-  const guestBRow = db.rows.taskSessions.find((r) => r.guest_token === "guest-b" || r.user_id === null);
-  assert.ok(guestBRow, "guest B's row must still be unclaimed");
-  assert.equal(guestBRow!.guest_token, "guest-b");
-  assert.equal(guestBRow!.user_id, null);
+test("does not touch another guest", async () => {
+  const { db, result } = claim(
+    {
+      sessions: [finishedSession(), finishedSession({ id: 2, guest_token: GUEST_B })],
+      mappings: [...answers(1), ...answers(2, GUEST_B)],
+      scores: [],
+    },
+    GUEST_A,
+  );
+  await result;
+  const other = db.rows.sessions.find((row) => row.id === 2);
+  assert.equal(other!.guest_token, GUEST_B);
+  assert.equal(other!.user_id, null);
+  assert.ok(db.rows.mappings.some((row) => row.guest_token === GUEST_B));
 });
 
-test("preserves expire_time through a claim — a claim renews ownership, never the deadline", async () => {
-  const deadline = 1_700_086_400;
-  const db = makeDb({
-    taskSessions: [{ user_id: null, guest_token: "guest-a", expire_time: deadline }],
-    tasksToSession: [],
-    selfScores: [],
-  });
-
-  await claimGuestProgress(42, {
-    getConnection: async () => db.connection,
-    getGuestToken: async () => "guest-a",
-  });
-
-  assert.equal(db.rows.taskSessions[0]!.user_id, 42);
-  assert.equal(db.rows.taskSessions[0]!.expire_time, deadline);
+test("a topic session that somehow carries the guest token is not a diagnostic", async () => {
+  const { db, result } = claim(
+    {
+      sessions: [finishedSession({ session_type: 1 })],
+      mappings: answers(1),
+      scores: [],
+    },
+    GUEST_A,
+  );
+  const saved = await result;
+  assert.equal(saved.claimed, false);
+  assert.equal(db.rows.sessions[0]!.guest_token, GUEST_A);
+  assert.equal(db.rows.mappings[0]!.guest_token, GUEST_A);
 });
 
-test("a mid-claim DB failure rolls back and leaves guest data intact", async () => {
-  const db = makeDb({
-    taskSessions: [{ user_id: null, guest_token: "guest-a" }],
-    tasksToSession: [{ user_id: null, guest_token: "guest-a" }],
-    selfScores: [{ user_id: null, guest_token: "guest-a" }],
-  });
-  db.setFailOnSecondUpdate(true);
+test("reads numeric strings the way MySQL returns them", async () => {
+  const { result } = claim(
+    {
+      sessions: [
+        finishedSession({
+          tasks_number: "2",
+          right_number: "1",
+          session_status: "1",
+        }),
+      ],
+      mappings: answers(1).map((row) => ({ ...row, status: String(row.status) })),
+      scores: [],
+    },
+    GUEST_A,
+  );
+  const saved = await result;
+  assert.equal(saved.claimed, true);
+  assert.equal(saved.pendingGuestRows, 0);
+});
 
+test("rolls back when a later update fails", async () => {
+  const db = makeDb({
+    sessions: [finishedSession()],
+    mappings: answers(1),
+    scores: [{ user_id: null, guest_token: GUEST_A, score: 3, source: "pre_topic", theme_id: 4 }],
+  });
+  db.failWhenSqlIncludes("UPDATE user_self_scores");
   await assert.rejects(() =>
     claimGuestProgress(42, {
       getConnection: async () => db.connection,
-      getGuestToken: async () => "guest-a",
+      getGuestToken: async () => GUEST_A,
     }),
   );
-
   assert.ok(db.isRolledBack());
-  assert.ok(!db.isCommitted());
+  assert.equal(db.isCommitted(), false);
   assert.ok(db.isReleased());
-  // The in-memory rows were mutated by the first UPDATE before the second
-  // one threw; a real DB's ROLLBACK undoes this. This test's job is to
-  // confirm rollback() was actually invoked (verified above) and that the
-  // caller (registerAction) therefore never clears the guest cookie.
 });

@@ -21,6 +21,8 @@ const EXACT_PAGES = new Set<string>([
   "/diagnostic",
   "/nmt/temy",
   "/interns/BUT39",
+  "/rules",
+  "/privacy",
   "/account",
   "/parent",
   "/parent/accept",

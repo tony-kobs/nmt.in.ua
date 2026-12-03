@@ -23,6 +23,7 @@ const SQL_CREATE_USERS = `
     last_login_at TIMESTAMP NULL DEFAULT NULL,
     last_seen_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    terms_accepted_at TIMESTAMP NULL DEFAULT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_app_users_login (login),
     UNIQUE KEY uq_app_users_email (email)
@@ -202,6 +203,7 @@ const AUTH_MIGRATIONS = [
   "066_app_users_dev_role.sql",
   "075_parent_dashboard.sql",
   "076_promo_codes.sql",
+  "078_app_users_terms_accepted.sql",
 ];
 
 async function runAuthSchemaMigration(connection: SqlConnection): Promise<void> {
@@ -271,6 +273,11 @@ async function runAuthSchemaMigration(connection: SqlConnection): Promise<void> 
       connection,
       "deletion_reminder_sent_at",
       "deletion_reminder_sent_at TIMESTAMP NULL DEFAULT NULL",
+    );
+    await ensureUserColumn(
+      connection,
+      "terms_accepted_at",
+      "terms_accepted_at TIMESTAMP NULL DEFAULT NULL",
     );
     await ensureEmailUniqueIndex(connection);
     await connection.execute(SQL_CREATE_USER_AVATARS, []);
@@ -402,8 +409,8 @@ export async function markEmailVerified(
 
 const SQL_INSERT_USER = `
   INSERT INTO ${AUTH_USERS_TABLE}
-    (login, password_hash, display_name, role, email, email_verified_at, email_verify_required, cabinet_scope)
-  VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+    (login, password_hash, display_name, role, email, email_verified_at, email_verify_required, cabinet_scope, terms_accepted_at)
+  VALUES (?, ?, ?, ?, ?, NULL, ?, ?, IF(? = 1, CURRENT_TIMESTAMP, NULL))
 `;
 
 export type CreateUserInput = {
@@ -415,6 +422,8 @@ export type CreateUserInput = {
   email?: string | null;
   /** Daily-marathon join sets `marathon`. Everything else stays `full`. */
   cabinetScope?: CabinetScope;
+  /** True only when this person ticked the registration consent box. */
+  termsAccepted?: boolean;
 };
 
 export type CreateUserRecordInput = {
@@ -424,6 +433,8 @@ export type CreateUserRecordInput = {
   role: UserRole;
   email?: string | null;
   cabinetScope?: CabinetScope;
+  /** True only when this person ticked the registration consent box. */
+  termsAccepted?: boolean;
 };
 
 export class CreateUserError extends Error {
@@ -482,6 +493,7 @@ export async function insertUserOnConnection(
       email,
       emailVerifyRequired,
       cabinetScope,
+      input.termsAccepted ? 1 : 0,
     ]);
     return {
       id: result.insertId,
@@ -548,6 +560,7 @@ export async function createUser(
       role,
       email: input.email ?? null,
       cabinetScope: input.cabinetScope,
+      termsAccepted: input.termsAccepted === true,
     },
     deps,
   );
