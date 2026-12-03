@@ -35,6 +35,11 @@ test("parent form renders translated credentials and token, without role or stud
     assert.ok(!html.includes('name="role"') && !html.includes('name="studentId"'));
     assert.match(html, /type="hidden" name="token"/);
     assert.match(html, /autoComplete="new-password"/);
+    assert.match(html, /name="acceptTerms"/);
+    assert.equal(html.includes("checked"), false);
+    assert.match(html, /href="\/rules"/);
+    assert.match(html, /href="\/privacy"/);
+    assert.match(html, /target="_blank"/);
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
   }
 });
@@ -47,5 +52,7 @@ test("existing student and teacher forms keep their original fields and headings
     assert.ok(html.includes(role === "student" ? uk.RegisterForm.title : uk.RegisterForm.titleTeacher));
     assert.ok(html.includes(`name="role" value="${role}"`));
     assert.ok(!html.includes('name="token"'));
+    assert.match(html, /name="acceptTerms"/);
+    assert.equal(html.includes("checked"), false);
   }
 });

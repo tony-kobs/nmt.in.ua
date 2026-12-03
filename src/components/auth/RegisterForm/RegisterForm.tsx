@@ -13,8 +13,10 @@ import {
   PASSWORD_MIN_LEN,
 } from "@/modules/auth/validateRegistration";
 import type { RegisterRole } from "../RegisterRolePicker/RegisterRolePicker";
+import { isTermsConsentChecked } from "@/modules/auth/termsConsent";
 import { focusNamedControl } from "../focusFormError";
 import { PasswordInput } from "../PasswordInput/PasswordInput";
+import { TermsConsentField } from "../TermsConsentField/TermsConsentField";
 import css from "../auth.module.css";
 
 const REGISTER_ERROR_FIELD: Record<string, string> = {
@@ -25,6 +27,7 @@ const REGISTER_ERROR_FIELD: Record<string, string> = {
   passwordTooShort: "password",
   passwordTooLong: "password",
   passwordMismatch: "passwordConfirm",
+  termsRequired: "acceptTerms",
 };
 
 const INITIAL: RegisterActionState = { status: "idle" };
@@ -53,16 +56,25 @@ export function RegisterForm({ nextPath, role, from, attribution }: RegisterForm
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
   const [emailInvalid, setEmailInvalid] = useState(false);
+  const [termsMissing, setTermsMissing] = useState(false);
+  const termsInvalid =
+    termsMissing || (state.status === "error" && state.code === "termsRequired");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const email = String(new FormData(event.currentTarget).get("email") ?? "");
-    if (!isValidEmailAddress(email)) {
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email") ?? "");
+    const emailOk = isValidEmailAddress(email);
+    const termsOk = isTermsConsentChecked(data.get("acceptTerms"));
+    if (!emailOk || !termsOk) {
       event.preventDefault();
-      setEmailInvalid(true);
-      focusNamedControl(formRef.current, "email");
+      setEmailInvalid(!emailOk);
+      setTermsMissing(!termsOk);
+      if (!emailOk) focusNamedControl(formRef.current, "email");
+      else focusNamedControl(formRef.current, "acceptTerms");
       return;
     }
     setEmailInvalid(false);
+    setTermsMissing(false);
   }
 
   function onEmailInvalid(event: FormEvent<HTMLInputElement>) {
@@ -180,16 +192,28 @@ export function RegisterForm({ nextPath, role, from, attribution }: RegisterForm
           />
         </label>
 
-        {emailInvalid || state.status === "error" ? (
+        <TermsConsentField
+          disabled={pending}
+          invalid={termsInvalid}
+          describedBy="register-form-error"
+          onChange={(checked) => {
+            if (checked) setTermsMissing(false);
+          }}
+        />
+
+        {emailInvalid || termsMissing || state.status === "error" ? (
           <p
             ref={alertRef}
+            id="register-form-error"
             className={clsx(css.alert, css.alertError)}
             role="alert"
             tabIndex={-1}
           >
             {emailInvalid
               ? t("errors.invalidEmail")
-              : t(`errors.${state.status === "error" ? state.code : "invalidEmail"}`)}
+              : termsMissing
+                ? t("errors.termsRequired")
+                : t(`errors.${state.status === "error" ? state.code : "invalidEmail"}`)}
           </p>
         ) : null}
 

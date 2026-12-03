@@ -54,9 +54,10 @@ import {
 } from "@/validations/authValidation";
 import { validateSchema } from "@/validations/parse";
 import { loginCandidatesFromEmail } from "./loginFromEmail";
+import { isTermsConsentChecked } from "./termsConsent";
 import {
   validateRegistrationInput,
-  type RegistrationFieldError,
+  type PublicRegistrationError,
 } from "./validateRegistration";
 import { applySignupAttribution } from "@/modules/promo/attribution";
 import { normalizePromoCode, normalizeTeacherRef } from "@/modules/promo/values";
@@ -73,7 +74,7 @@ export type LoginActionState =
 
 export type RegisterActionState =
   | { status: "idle" }
-  | { status: "error", code: RegistrationFieldError | "serverError" };
+  | { status: "error", code: PublicRegistrationError | "serverError" };
 
 type LoginActionDeps = {
   findUserByEmail?: typeof findUserByEmail;
@@ -173,11 +174,12 @@ export async function registerAction(
   const roleRaw = String(formData.get("role") ?? "student").trim();
   const role = roleRaw === "teacher" ? "teacher" : "student";
 
+  const termsAccepted = isTermsConsentChecked(formData.get("acceptTerms"));
   const create = deps.createUser ?? createUser;
   let userId: number | null = null;
   let createdEmail = "";
   let createdName = "";
-  let fieldError: RegistrationFieldError | null = null;
+  let fieldError: PublicRegistrationError | null = null;
   for (const login of loginCandidatesFromEmail(email)) {
     const attempt = validateRegistrationInput({
       login,
@@ -193,6 +195,10 @@ export async function registerAction(
       fieldError = attempt.code;
       break;
     }
+    if (!termsAccepted) {
+      fieldError = "termsRequired";
+      break;
+    }
     try {
       const user = await create({
         login: attempt.value.login,
@@ -200,6 +206,7 @@ export async function registerAction(
         email: attempt.value.email,
         password: attempt.value.password,
         role,
+        termsAccepted: true,
       });
       userId = user.id;
       createdEmail = attempt.value.email;

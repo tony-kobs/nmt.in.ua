@@ -11,6 +11,7 @@ import {
   rememberGuestDiagnostic,
 } from "@/modules/diagnostic/attachGuestDiagnostic";
 import { sendRegistrationVerificationMail } from "@/modules/auth/emailMessages";
+import { isTermsConsentChecked } from "@/modules/auth/termsConsent";
 import { validateRegistrationInput } from "@/modules/auth/validateRegistration";
 import { safeInternalPath } from "@/lib/safeInternalPath";
 import { dayUnlockAt } from "./calendar";
@@ -905,6 +906,9 @@ export async function registerMarathonAction(
     }
   }
   if (!validated.ok) return go(`${back}?error=${validated.code}`);
+  if (!isTermsConsentChecked(formData.get("acceptTerms"))) {
+    return go(`${back}?error=termsRequired`);
+  }
   const value = validated.value;
   const create = deps.createUser ?? createUser;
   let userId = 0;
@@ -925,6 +929,7 @@ export async function registerMarathonAction(
         password,
         role: "student",
         cabinetScope: "full",
+        termsAccepted: true,
       });
       userId = user.id;
       break;

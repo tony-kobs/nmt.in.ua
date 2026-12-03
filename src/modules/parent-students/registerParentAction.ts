@@ -27,6 +27,7 @@ export async function handleParentRegistration(
     result = await deps.register({
       token: text("token"), displayName: text("displayName"), email: text("email"),
       password: text("password"), passwordConfirm: text("passwordConfirm"),
+      acceptTerms: text("acceptTerms"),
     });
   } catch {
     return { status: "error", code: "serverError" };
