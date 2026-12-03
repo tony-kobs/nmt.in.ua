@@ -249,7 +249,7 @@ export function DiagnosticResultSummary({
           </Link>
           <p className={css.loginPrompt}>
             {t("loginPrompt")}{" "}
-            <Link href="/login" className={css.loginLink}>
+            <Link href="/login?from=diagnostic" className={css.loginLink}>
               {t("loginCta")}
             </Link>
           </p>

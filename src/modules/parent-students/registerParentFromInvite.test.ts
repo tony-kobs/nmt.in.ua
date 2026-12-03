@@ -93,6 +93,17 @@ function fixture(options: {
         release: () => { events.push("release"); releaseLock(); },
       };
     },
+    attachGuestDiagnostic: async (userId: number) => {
+      events.push(`attach:${userId}`);
+      return {
+        claimed: false,
+        taskSessions: 0,
+        taskMappings: 0,
+        selfScores: 0,
+        skippedSessions: 0,
+        pendingGuestRows: 0,
+      };
+    },
     sendVerificationMail: async (input: { userId: number; email: string; displayName: string }) => {
       assert.ok(events.includes("commit"), "Mail must follow commit");
       assert.equal(input.email, "parent@example.com");
@@ -119,7 +130,7 @@ test("registers parent with the shared password hash and atomic link/consume, th
   assert.ok(verifyPassword(form.password, String(user[1])));
   assert.deepEqual(f.links, [[100, 17]]);
   assert.equal(f.used(), true);
-  assert.deepEqual(f.events, ["begin", "student-lock", "invite-lock", "user", "link", "consume", "commit", "release", "mail"]);
+  assert.deepEqual(f.events, ["begin", "student-lock", "invite-lock", "user", "link", "consume", "commit", "release", "attach:100", "mail"]);
 });
 
 test("invalid token or form is rejected before acquiring a connection", async () => {
