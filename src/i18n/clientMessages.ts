@@ -120,6 +120,8 @@ function isMarketingPath(pathname: string): boolean {
     pathname.startsWith("/nmt/temy/") ||
     pathname === "/interns" ||
     pathname.startsWith("/interns/") ||
+    pathname === "/rules" ||
+    pathname === "/privacy" ||
     pathname === "/t" ||
     pathname.startsWith("/t/") ||
     /^\/marathon\/[^/]+$/.test(pathname) ||

@@ -114,7 +114,7 @@ test("parent registration transactions on guarded local MySQL", {
     const submit = async (token: string, email: string, duplicateLink = false) => {
       await checkServer(writer);
       return registerParentFromInvite({ token, email, displayName: "Integration Parent", password,
-        passwordConfirm: password, role: "admin", studentId: -1 }, {
+        passwordConfirm: password, acceptTerms: "1", role: "admin", studentId: -1 }, {
         getConnection: async () => adapter(duplicateLink),
         sendVerificationMail: async (input) => {
           // An independent connection must see all writes before mail is attempted.

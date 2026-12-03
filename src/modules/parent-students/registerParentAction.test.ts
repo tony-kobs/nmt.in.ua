@@ -4,7 +4,7 @@ import { registerParentAction } from "./actions";
 import { handleParentRegistration } from "./registerParentAction";
 
 const values = { token: "test-token", displayName: "Parent", email: "parent@example.com",
-  password: "test-password", passwordConfirm: "test-password" };
+  password: "test-password", passwordConfirm: "test-password", acceptTerms: "1" };
 function form(extra: Record<string, string> = {}) {
   const data = new FormData();
   for (const [key, value] of Object.entries({ ...values, ...extra })) data.set(key, value);
@@ -70,7 +70,9 @@ test("missing and file-valued fields become empty strings for backend validation
   data.set("token", new Blob(["not a token"]), "token.txt");
   await handleParentRegistration(data, {
     register: async (input) => {
-      assert.deepEqual(input, { token: "", displayName: "", email: "", password: "", passwordConfirm: "" });
+      assert.deepEqual(input, {
+        token: "", displayName: "", email: "", password: "", passwordConfirm: "", acceptTerms: "",
+      });
       return { status: "error", code: "invalidInvite" };
     }, redirectTo,
   });

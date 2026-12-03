@@ -8,7 +8,7 @@ import { registerParentFromInvite } from "./registerParentFromInvite";
 
 const token = randomBytes(32).toString("base64url");
 const form = { token, email: "Parent@example.com", displayName: " Parent   Name ",
-  password: "test-password-123", passwordConfirm: "test-password-123" };
+  password: "test-password-123", passwordConfirm: "test-password-123", acceptTerms: "1" };
 
 function fixture(options: {
   missing?: boolean; used?: boolean; revoked?: boolean; expired?: boolean;
@@ -116,6 +116,7 @@ test("registers parent with the shared password hash and atomic link/consume, th
   assert.equal(user[3], "parent");
   assert.equal(user[4], "parent@example.com");
   assert.equal(user[5], 1, "Email verification must remain required");
+  assert.equal(user[7], 1, "Self-registration stores the consent flag");
   assert.ok(verifyPassword(form.password, String(user[1])));
   assert.deepEqual(f.links, [[100, 17]]);
   assert.equal(f.used(), true);
@@ -123,7 +124,7 @@ test("registers parent with the shared password hash and atomic link/consume, th
 });
 
 test("invalid token or form is rejected before acquiring a connection", async () => {
-  for (const patch of [{ token: "bad" }, { email: "bad" }, { passwordConfirm: "mismatch" }, { displayName: "" }]) {
+  for (const patch of [{ token: "bad" }, { email: "bad" }, { passwordConfirm: "mismatch" }, { displayName: "" }, { acceptTerms: "" }]) {
     const f = fixture();
     assert.equal((await registerParentFromInvite({ ...form, ...patch }, f.deps)).status, "error");
     assert.equal(f.acquired(), 0);

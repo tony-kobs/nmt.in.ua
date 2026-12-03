@@ -51,10 +51,27 @@ function registrationForm(role: "student" | "teacher", extra: Record<string, str
     email: "maria@example.com",
     password: "12345678",
     passwordConfirm: "12345678",
+    acceptTerms: "1",
     role,
     ...extra,
   });
 }
+
+test("registerAction refuses a valid form without the consent checkbox", async () => {
+  let created = false;
+  const state = await registerAction(
+    IDLE,
+    registrationForm("student", { acceptTerms: "" }),
+    {
+      createUser: async () => {
+        created = true;
+        return createdStudent;
+      },
+    },
+  );
+  assert.equal(created, false);
+  assert.deepEqual(state, { status: "error", code: "termsRequired" });
+});
 
 test("public registration cannot create a parent through a submitted role", async () => {
   let createdRole: AuthUser["role"] | undefined;
@@ -62,6 +79,7 @@ test("public registration cannot create a parent through a submitted role", asyn
     registerAction(IDLE, registrationForm("student", { role: "parent" }), {
       createUser: async (input) => {
         createdRole = input.role;
+        assert.equal(input.termsAccepted, true);
         return createdStudent;
       },
       sendVerificationMail: async () => ({ ok: true }),

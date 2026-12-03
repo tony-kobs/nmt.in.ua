@@ -13,6 +13,8 @@ const FOOTER_LINKS = [
   { key: "teachers", href: "#teachers" },
   { key: "faq", href: "#faq" },
   { key: "topics", href: "/nmt/temy" },
+  { key: "rules", href: "/rules" },
+  { key: "privacy", href: "/privacy" },
 ] as const;
 
 function footerHref(href: string, cabinet: boolean): string {

@@ -37,6 +37,7 @@ test("createUser inserts a student and returns AuthUser", async () => {
         assert.equal(params[2], "Марія Коваленко");
         assert.equal(params[3], "student");
         assert.equal(params[4], "maria@example.com");
+        assert.equal(params[7], 0);
         return { insertId: 42, affectedRows: 1 };
       }
       return { insertId: 0, affectedRows: 0 };
@@ -79,6 +80,35 @@ test("createUser inserts a student and returns AuthUser", async () => {
   const insertAt = steps.indexOf("insert");
   const commitAt = steps.indexOf("commit");
   assert.ok(beginAt !== -1 && beginAt < insertAt && insertAt < commitAt);
+});
+
+test("createUser stores the consent flag only when the person ticked the box", async () => {
+  let flag: unknown;
+  const connection: SqlConnection = {
+    beginTransaction: async () => {},
+    query: async <T,>() => [{ count: 3 }] as T[],
+    execute: async (sql, params = []) => {
+      if (sql.includes("INSERT INTO app_users")) {
+        flag = params[7];
+        return { insertId: 7, affectedRows: 1 };
+      }
+      return { insertId: 0, affectedRows: 0 };
+    },
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+  };
+  await createUser(
+    {
+      login: "maria_k",
+      displayName: "Марія Коваленко",
+      email: "maria@example.com",
+      password: "securepass",
+      termsAccepted: true,
+    },
+    { getConnection: async () => connection },
+  );
+  assert.equal(flag, 1);
 });
 
 test("createUser maps MySQL duplicate key to login_taken", async () => {

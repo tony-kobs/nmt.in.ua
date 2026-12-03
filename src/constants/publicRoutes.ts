@@ -14,5 +14,7 @@ export const PUBLIC_PAGE_PATHS = [
   "/diagnostic",
   "/nmt/temy",
   "/interns/BUT39",
+  "/rules",
+  "/privacy",
   "/t",
 ] as const;

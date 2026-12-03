@@ -6,12 +6,13 @@ import { sendRegistrationVerificationMail } from "@/modules/auth/emailMessages";
 import { loginCandidatesFromEmail } from "@/modules/auth/loginFromEmail";
 import { hashPassword } from "@/modules/auth/password";
 import { CreateUserError, insertUserOnConnection } from "@/modules/auth/users";
-import { validateRegistrationInput, type RegistrationFieldError } from "@/modules/auth/validateRegistration";
+import { isTermsConsentChecked } from "@/modules/auth/termsConsent";
+import { validateRegistrationInput, type PublicRegistrationError } from "@/modules/auth/validateRegistration";
 import { validateParentInviteToken } from "@/validations/parentInviteValidation";
 
 export type RegisterParentResult =
   | { status: "success"; email: string; verificationSent: boolean }
-  | { status: "error"; code: RegistrationFieldError | "invalidInvite" | "serverError" };
+  | { status: "error"; code: PublicRegistrationError | "invalidInvite" | "serverError" };
 
 type Deps = {
   getConnection: () => Promise<SqlConnection>;
@@ -39,6 +40,9 @@ export async function registerParentFromInvite(
   };
   const validated = validateRegistrationInput({ ...credentials, login: candidates[0] });
   if (!validated.ok) return { status: "error", code: validated.code };
+  if (!isTermsConsentChecked(fields.acceptTerms)) {
+    return { status: "error", code: "termsRequired" };
+  }
   const validLogins = candidates.filter((login) =>
     validateRegistrationInput({ ...credentials, login }).ok,
   );
@@ -80,7 +84,7 @@ export async function registerParentFromInvite(
       try {
         created = await insertUserOnConnection(connection, {
           login, displayName: validated.value.displayName, email: validated.value.email,
-          passwordHash, role: "parent", cabinetScope: "full",
+          passwordHash, role: "parent", cabinetScope: "full", termsAccepted: true,
         });
         break;
       } catch (error) {
