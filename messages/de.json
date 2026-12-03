@@ -213,6 +213,23 @@
     "savePassword": "Passwort speichern",
     "saving": "Wird gespeichert…",
     "passwordSaved": "Passwort aktualisiert.",
+    "claimTitle": "E-Mail und Passwort",
+    "claimLead": "Gerade geht der Einstieg nur über Telegram. Füge E-Mail und Passwort hinzu, um die Website ohne den Bot zu nutzen. Wenn diese E-Mail schon zu einem anderen Konto gehört, verbinden wir sie nicht: melde dich dort an und verknüpfe Telegram, oder schreib an den Support.",
+    "claimEmail": "E-Mail",
+    "claimPassword": "Passwort",
+    "claimPasswordConfirm": "Passwort wiederholen",
+    "claimSubmit": "E-Mail und Passwort speichern",
+    "claimSaved": "E-Mail gespeichert. Bestätige sie über den Brief, dann kannst du dich mit dem Passwort anmelden.",
+    "claimErrors": {
+      "requiredFields": "Bitte alle Felder ausfüllen.",
+      "invalidEmail": "Das sieht nicht nach einer E-Mail-Adresse aus.",
+      "passwordTooShort": "Das Passwort ist zu kurz.",
+      "passwordTooLong": "Das Passwort ist zu lang.",
+      "passwordMismatch": "Die Bestätigung stimmt nicht mit dem Passwort überein.",
+      "emailTaken": "Diese E-Mail gehört schon zu einem anderen Konto. Melde dich dort an und verknüpfe Telegram, oder schreib an den Support. Dieses Konto bleibt getrennt.",
+      "alreadyWeb": "Dieses Konto hat schon eine E-Mail.",
+      "server": "Speichern ist nicht gelungen. Versuch es erneut."
+    },
     "logoutTitle": "Abmelden",
     "logoutLead": "Die Sitzung auf diesem Gerät beenden.",
     "logout": "Abmelden",
@@ -1050,6 +1067,9 @@
     "notReadyEmpty": "Ohne Aufgaben: {days}. Jeder Tag braucht mindestens eine Aufgabe.",
     "joinTitle": "Am Marathon teilnehmen",
     "joinLead": "Lege ein Konto an, um «{title}» zu machen. Bestätige die E-Mail — dann öffnet sich die Beschreibung.",
+    "joinTelegram": "In Telegram mitmachen",
+    "joinTelegramLead": "Ein Tippen im Bot — und du bist bei «{title}». E-Mail und Passwort kannst du später im Konto hinzufügen.",
+    "joinEmailSummary": "Oder per E-Mail",
     "name": "Name",
     "email": "E-Mail",
     "password": "Passwort",
@@ -2454,6 +2474,17 @@
         }
       }
     }
+  },
+  "MagicLogin": {
+    "title": "Anmeldung aus Telegram",
+    "description": "Ein einmaliger Link aus dem Bot öffnet das Konto ohne Passwort.",
+    "lead": "Der Link aus dem Bot gilt ein paar Minuten und nur einmal. Drück die Taste, um dich anzumelden.",
+    "missing": "In diesem Link fehlt der Code. Öffne einen neuen aus dem Bot.",
+    "submit": "Ins Konto",
+    "used": "Dieser Link wurde schon benutzt. Schick dem Bot erneut /start.",
+    "expired": "Die Frist des Links ist abgelaufen. Schick dem Bot erneut /start.",
+    "banned": "Dieses Konto ist gesperrt.",
+    "invalid": "Der Link ist ungültig. Schick dem Bot erneut /start."
   },
   "Metadata": {
     "welcome": {

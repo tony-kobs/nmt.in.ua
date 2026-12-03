@@ -85,6 +85,49 @@ test("a survey answer is taken, and /menu is left for the marathon menu", async 
   assert.deepEqual(seen, ["123:коротші пояснення"]);
 });
 
+test("/start mqj_ asks for marathon consent and the button enrolls", async () => {
+  const seen: string[] = [];
+  const startReply = await handleTelegramUpdate(start("/start mqj_7"), {
+    consume: async () => {
+      seen.push("account");
+      return true;
+    },
+    quickJoin: {
+      start: async (_person, marathonId) => {
+        seen.push(`start:${marathonId}`);
+        return {
+          chatId: "123",
+          text: "Згода",
+          replyMarkup: { inline_keyboard: [[{ text: "Погоджуюсь, почати", callback_data: "mqj:7" }]] },
+        };
+      },
+      accept: async (_person, marathonId) => {
+        seen.push(`accept:${marathonId}`);
+        return { chatId: "123", text: "Ви в марафоні" };
+      },
+    },
+    getProfile: async () => ({ status: "error", code: "notLinked" }),
+  });
+  const press = await handleTelegramUpdate({
+    callback_query: {
+      id: "q1",
+      data: "mqj:7",
+      from: { id: 123, first_name: "Олена" },
+      message: { chat: { id: 123, type: "private" } },
+    },
+  }, {
+    consume: async () => true,
+    quickJoin: {
+      accept: async () => ({ chatId: "123", text: "Ви в марафоні" }),
+    },
+    getProfile: async () => ({ status: "error", code: "notLinked" }),
+  });
+  assert.deepEqual(seen, ["start:7"]);
+  assert.match(startReply!.text, /Згода/);
+  assert.equal(startReply?.replyMarkup?.inline_keyboard[0]?.[0]?.callback_data, "mqj:7");
+  assert.match(press!.text, /марафоні/);
+});
+
 test("/start payload links and invalid payload gets generic reply", async () => {
   const seen: string[] = [];
   const valid = await handleTelegramUpdate(start("/start abc"), { consume: async (token) => { seen.push(token); return true; } });

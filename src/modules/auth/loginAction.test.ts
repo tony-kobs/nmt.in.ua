@@ -69,6 +69,24 @@ test("loginAction rejects a banned account before opening a session", async () =
   assert.equal(opened, false);
 });
 
+test("loginAction rejects a Telegram shadow profile even with a matching hash", async () => {
+  let opened = false;
+  const state = await loginAction(
+    IDLE,
+    form({ email: "olenka@example.com", password: "correct-horse" }),
+    {
+      findUserByEmail: async () => account({ passwordUnset: true }),
+      setSessionCookie: async () => {
+        opened = true;
+      },
+      cancelDeletion: async () => undefined,
+      recordLoginPresence: async () => undefined,
+    },
+  );
+  assert.deepEqual(state, { status: "error", code: "invalidCredentials" });
+  assert.equal(opened, false);
+});
+
 test("loginAction keeps an unverified self-signup out", async () => {
   const state = await loginAction(
     IDLE,
