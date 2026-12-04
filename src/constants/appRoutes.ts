@@ -8,6 +8,7 @@ const EXACT_PAGES = new Set<string>([
   "/",
   "/welcome",
   "/login",
+  "/login/magic",
   "/register",
   "/register/parent",
   "/register/check-email",

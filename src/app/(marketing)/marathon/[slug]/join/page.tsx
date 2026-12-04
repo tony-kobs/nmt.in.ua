@@ -5,7 +5,9 @@ import { MarathonJoin } from "@/components/marathon/MarathonJoin";
 import { createPageMetadata } from "@/constants/seo";
 import { isDatabaseUnavailable, rethrowNavigation } from "@/lib/db/unavailable";
 import { getCurrentUser } from "@/modules/auth/getCurrentUser";
+import { optionalTelegramBot } from "@/modules/marathons/daily/botLink";
 import { publicMarathonPhase } from "@/modules/marathons/daily/publicPage";
+import { telegramQuickJoinUrl } from "@/modules/marathons/daily/quickJoin";
 import { readUtm } from "@/modules/marathons/daily/utm";
 import { loadPublicMarathon } from "../publicMarathon";
 
@@ -59,11 +61,14 @@ export default async function MarathonJoinPage({ params, searchParams }: PagePro
   const user = await getCurrentUser();
   if (user && phase === "open") redirect(`/marathon/${slug}/map`);
   if (user) redirect(`/marathon/${slug}`);
+  const bot = optionalTelegramBot();
+  const telegramHref = bot ? telegramQuickJoinUrl(bot.username, marathon.id) : null;
   return (
     <DiagnosticShell>
       <MarathonJoin
         slug={slug}
         title={marathon.title}
+        telegramHref={telegramHref}
         error={one(query.error)}
         utm={readUtm({
           utm_source: one(query.utm_source),

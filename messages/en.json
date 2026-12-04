@@ -213,6 +213,23 @@
     "savePassword": "Save password",
     "saving": "Saving…",
     "passwordSaved": "Password updated.",
+    "claimTitle": "Email and password",
+    "claimLead": "Right now you can sign in only through Telegram. Add an email and a password to use the site without the bot. If this email already belongs to another account, we will not merge them: sign in there and link Telegram, or write to support.",
+    "claimEmail": "Email",
+    "claimPassword": "Password",
+    "claimPasswordConfirm": "Password again",
+    "claimSubmit": "Save email and password",
+    "claimSaved": "Email saved. Confirm it from the letter, then you can sign in with the password.",
+    "claimErrors": {
+      "requiredFields": "Fill in every field.",
+      "invalidEmail": "This does not look like an email address.",
+      "passwordTooShort": "The password is too short.",
+      "passwordTooLong": "The password is too long.",
+      "passwordMismatch": "The confirmation does not match the password.",
+      "emailTaken": "This email already belongs to another account. Sign in there and link Telegram, or write to support. This account stays separate.",
+      "alreadyWeb": "This account already has an email.",
+      "server": "Could not save. Try again."
+    },
     "logoutTitle": "Sign out",
     "logoutLead": "End the session on this device.",
     "logout": "Log out",
@@ -1050,6 +1067,9 @@
     "notReadyEmpty": "No tasks: {days}. Each day needs at least one task.",
     "joinTitle": "Join the marathon",
     "joinLead": "Create an account to take “{title}”. Confirm your email and the marathon description will open.",
+    "joinTelegram": "Join in Telegram",
+    "joinTelegramLead": "One tap in the bot and you are in “{title}”. You can add an email and a password later in your account.",
+    "joinEmailSummary": "Or with email",
     "name": "Name",
     "email": "Email",
     "password": "Password",
@@ -2454,6 +2474,17 @@
         }
       }
     }
+  },
+  "MagicLogin": {
+    "title": "Sign in from Telegram",
+    "description": "A one-time link from the bot opens the account without a password.",
+    "lead": "The link from the bot lasts a few minutes and works once. Press the button to sign in.",
+    "missing": "This link has no code. Open a new one from the bot.",
+    "submit": "Enter the account",
+    "used": "This link was already used. Send /start to the bot again.",
+    "expired": "This link has expired. Send /start to the bot again.",
+    "banned": "This account is blocked.",
+    "invalid": "This link is not valid. Send /start to the bot again."
   },
   "Metadata": {
     "welcome": {
