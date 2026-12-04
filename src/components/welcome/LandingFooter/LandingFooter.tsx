@@ -37,7 +37,7 @@ export async function LandingFooter({
     <footer className={css.footer}>
       <div className={css.container}>
         <div className={css.footerInner}>
-          <div>
+          <div className={css.footerBrand}>
             <p className={css.brand} translate="no">
               <span className={css.brandGlyph} aria-hidden>
                 <BrandMark />

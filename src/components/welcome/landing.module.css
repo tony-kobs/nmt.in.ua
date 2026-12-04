@@ -979,24 +979,34 @@
   gap: var(--space-lg);
 }
 
+.footerBrand {
+  min-width: 0;
+  max-width: 30rem;
+}
+
 .footerTagline {
   margin: var(--space-sm) 0 0;
   max-width: 30rem;
   color: var(--subtle);
   font-size: var(--fs-small);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .footerNav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-sm) var(--space-lg);
 }
 
 .footerLink {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   min-height: 44px;
   padding-inline: 12px;
   border-radius: var(--radius-pill);
@@ -1004,6 +1014,7 @@
   font-size: var(--fs-small);
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .footerLink:hover,
@@ -1238,17 +1249,11 @@ button.footerLink {
   }
 
   .footerInner {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(16rem, 30rem) minmax(0, 1fr);
   }
 
   .footerNav {
-    flex-wrap: nowrap;
     gap: var(--space-sm) var(--space-md);
-  }
-
-  .footerLink {
-    flex-shrink: 0;
-    white-space: nowrap;
   }
 }
 
