@@ -99,7 +99,13 @@
     "empty": "No notifications",
     "markAll": "Mark all as read",
     "accept": "Accept",
-    "decline": "Decline"
+    "decline": "Decline",
+    "assignedTitle": "Test scheduled",
+    "assignedBodyNoStart": "Your teacher assigned a test on “{themeName}” ({tasksNumber} tasks). Due: {dueAt}.",
+    "assignedBodyWithStart": "Your teacher assigned a test on “{themeName}” ({tasksNumber} tasks). Starts: {startAt}. Due: {dueAt}.",
+    "reminderTitle": "Topic test",
+    "reminderBody": "Finish the test on “{themeName}”.",
+    "unknownTheme": "the selected topic"
   },
   "LanguageSwitcher": {
     "aria": "Site language",
@@ -207,6 +213,23 @@
     "savePassword": "Save password",
     "saving": "Saving…",
     "passwordSaved": "Password updated.",
+    "claimTitle": "Email and password",
+    "claimLead": "Right now you can sign in only through Telegram. Add an email and a password to use the site without the bot. If this email already belongs to another account, we will not merge them: sign in there and link Telegram, or write to support.",
+    "claimEmail": "Email",
+    "claimPassword": "Password",
+    "claimPasswordConfirm": "Password again",
+    "claimSubmit": "Save email and password",
+    "claimSaved": "Email saved. Confirm it from the letter, then you can sign in with the password.",
+    "claimErrors": {
+      "requiredFields": "Fill in every field.",
+      "invalidEmail": "This does not look like an email address.",
+      "passwordTooShort": "The password is too short.",
+      "passwordTooLong": "The password is too long.",
+      "passwordMismatch": "The confirmation does not match the password.",
+      "emailTaken": "This email already belongs to another account. Sign in there and link Telegram, or write to support. This account stays separate.",
+      "alreadyWeb": "This account already has an email.",
+      "server": "Could not save. Try again."
+    },
     "logoutTitle": "Sign out",
     "logoutLead": "End the session on this device.",
     "logout": "Log out",
@@ -1044,6 +1067,9 @@
     "notReadyEmpty": "No tasks: {days}. Each day needs at least one task.",
     "joinTitle": "Join the marathon",
     "joinLead": "Create an account to take “{title}”. Confirm your email and the marathon description will open.",
+    "joinTelegram": "Join in Telegram",
+    "joinTelegramLead": "One tap in the bot and you are in “{title}”. You can add an email and a password later in your account.",
+    "joinEmailSummary": "Or with email",
     "name": "Name",
     "email": "Email",
     "password": "Password",
@@ -1635,7 +1661,8 @@
       "passwordMismatch": "The passwords do not match.",
       "loginTaken": "That login is already taken.",
       "emailTaken": "That email is already registered.",
-      "reservedLogin": "That login is reserved."
+      "reservedLogin": "That login is reserved.",
+      "termsRequired": "Tick the box: you need to agree to the terms of use and the privacy policy."
     }
   },
   "MarathonLeaderboard": {
@@ -1856,6 +1883,8 @@
       "teachers": "Teacher",
       "faq": "FAQ",
       "topics": "NMT topics",
+      "rules": "Terms",
+      "privacy": "Privacy",
       "login": "Log in",
       "register": "Create account",
       "cabinet": "Workspace"
@@ -2122,6 +2151,7 @@
     "password": "Password",
     "passwordHint": "At least {min} characters.",
     "passwordConfirm": "Confirm password",
+    "termsConsent": "I agree to the <rules>terms of use</rules> and the <privacy>privacy policy</privacy>.",
     "submitting": "Creating…",
     "submit": "Create account",
     "haveAccount": "Already have an account?",
@@ -2137,6 +2167,7 @@
       "loginTaken": "This login is already taken.",
       "emailTaken": "This email is already in use.",
       "reservedLogin": "This login is reserved for demos.",
+      "termsRequired": "Tick the box: you need to agree to the terms of use and the privacy policy.",
       "serverError": "Could not create the account. Try again later."
     },
     "roleLabel": "Who is signing up?",
@@ -2395,6 +2426,66 @@
     "countLeadUnknown": "A short description of “{name}” is still being prepared.",
     "levels": "Levels: {levels}."
   },
+  "Legal": {
+    "also": "See also",
+    "rules": {
+      "title": "Terms of use",
+      "lead": "These terms cover LevelUP (nmt.in.ua), a study cabinet for preparing for the mathematics NMT.",
+      "updated": "Edition of 3 December 2026.",
+      "sections": {
+        "account": {
+          "title": "Account",
+          "body": "To create a cabinet, enter your name, email and password and tick the box agreeing to these terms and the privacy policy. Only you know the password. One account is for one person — do not share it."
+        },
+        "study": {
+          "title": "Study",
+          "body": "The cabinet has topic tests, a simulator, a textbook, a marathon and results. This is practice, not the official exam. The NMT is run by the Ukrainian Center for Educational Quality Assessment."
+        },
+        "conduct": {
+          "title": "How to use the site",
+          "body": "Do not try to enter someone else’s account, disrupt the site, or collect other people’s data. A teacher sees results only for their own students. Parents see only the child who sent the invitation."
+        },
+        "changes": {
+          "title": "Changes",
+          "body": "The text on this page can be updated. A new edition applies from the moment it is published. If you keep using the site after a change, you agree to the updated terms."
+        }
+      }
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "lead": "This page says which data LevelUP (nmt.in.ua) stores and why. It is a study project, not a customer database for sale.",
+      "updated": "Edition of 3 December 2026.",
+      "sections": {
+        "data": {
+          "title": "Which data",
+          "body": "Name, email, password hash and cabinet role. Then test results, attempt time and progress. If you turn them on: a profile photo, Telegram, email and notifications. A promo code and a teacher link are stored so access can open and you can be linked to a teacher."
+        },
+        "purpose": {
+          "title": "Why",
+          "body": "To create the cabinet, confirm the email, reset the password and show you your progress. Notifications are sent only when you turn them on. The time you agreed to the terms and this policy is stored on the account."
+        },
+        "sharing": {
+          "title": "Who receives it",
+          "body": "Data is not sold. The confirmation email goes through a mail service. Telegram messages are sent only if you connect the bot yourself."
+        },
+        "retention": {
+          "title": "How long we keep it",
+          "body": "While the account exists. Deleting the account removes access to the cabinet. The sign-in session, interface language, promo code and teacher link stay in cookies: the session while you are in the cabinet, the language so we do not ask again, the promo code and link for about 30 days."
+        }
+      }
+    }
+  },
+  "MagicLogin": {
+    "title": "Sign in from Telegram",
+    "description": "A one-time link from the bot opens the account without a password.",
+    "lead": "The link from the bot lasts a few minutes and works once. Press the button to sign in.",
+    "missing": "This link has no code. Open a new one from the bot.",
+    "submit": "Enter the account",
+    "used": "This link was already used. Send /start to the bot again.",
+    "expired": "This link has expired. Send /start to the bot again.",
+    "banned": "This account is blocked.",
+    "invalid": "This link is not valid. Send /start to the bot again."
+  },
   "Metadata": {
     "welcome": {
       "title": "NMT math preparation",
@@ -2433,6 +2524,14 @@
     "register": {
       "title": "Sign up",
       "description": "Create a student account on LevelUP with your name, email and password."
+    },
+    "rules": {
+      "title": "Terms of use",
+      "description": "Terms of use for the LevelUP study cabinet that prepares you for the mathematics NMT."
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "description": "Which data LevelUP stores, why it is needed, and how long it stays on the account."
     },
     "teacherRegister": {
       "title": "Teacher registration",
@@ -2651,6 +2750,10 @@
     "answered": "Answered: {answered}/{total}",
     "finishing": "Finishing…",
     "finishTest": "Finish test",
+    "finishConfirmTitle": "Finish the test?",
+    "finishConfirmText": "You have answered {answered} of {total} tasks.",
+    "finishConfirmUnanswered": "{count, plural, one {# unanswered task will count as wrong.} other {# unanswered tasks will count as wrong.}}",
+    "continueTest": "Continue test",
     "back": "Back",
     "next": "Next",
     "openLabel": "Numeric answer",
@@ -2659,6 +2762,7 @@
     "matchPick": "Choose",
     "submitAnswer": "Submit answer",
     "pasteBlocked": "Pasting is off in the simulator. Type the answer.",
+    "openFormatHint": "Numbers only: digits, one comma or dot, a minus at the start. For example: 12, -3,5 or 0.25.",
     "errors": {
       "unfinished": "Complete all tasks before finishing the test.",
       "invalidInput": "Invalid data.",

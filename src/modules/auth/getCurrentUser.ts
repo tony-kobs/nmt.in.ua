@@ -117,6 +117,7 @@ export function liveUserFromAccount(
       email: account.email,
       emailVerified: account.emailVerified,
       emailVerifyRequired: account.emailVerifyRequired,
+      passwordUnset: account.passwordUnset === true,
       isBanned: false,
     },
   };

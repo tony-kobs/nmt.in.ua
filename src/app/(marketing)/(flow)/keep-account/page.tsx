@@ -31,7 +31,7 @@ export default async function KeepAccountPage({ searchParams }: KeepAccountPageP
   const kept = result === "kept";
 
   return (
-    <AuthShell>
+    <AuthShell showLanguageSwitcher={false}>
       <div className={css.card}>
         <header className={css.intro}>
           <p className={css.kicker}>{t("kicker")}</p>

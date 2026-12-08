@@ -92,8 +92,9 @@ export {
   MarkDiagnosticSessionStartedError,
 } from "./markDiagnosticSessionStarted";
 
-export { claimGuestProgress } from "./claimGuestProgress";
+export { claimGuestProgress, EMPTY_CLAIM } from "./claimGuestProgress";
 export type { ClaimGuestProgressResult } from "./claimGuestProgress";
+export { attachGuestDiagnostic, rememberGuestDiagnostic } from "./attachGuestDiagnostic";
 
 export {
   startDiagnosticAction,

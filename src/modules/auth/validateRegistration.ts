@@ -37,6 +37,9 @@ export type RegistrationFieldError =
   | "emailTaken"
   | "reservedLogin";
 
+/** Field errors plus the consent box on public self-registration. */
+export type PublicRegistrationError = RegistrationFieldError | "termsRequired";
+
 export type RegistrationInput = {
   login: string;
   displayName: string;

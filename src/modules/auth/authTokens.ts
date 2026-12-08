@@ -5,13 +5,13 @@ import type { SqlConnection } from "@/lib/db/mysql";
 import { ensureSchemaOnce } from "@/lib/db/schemaGuard";
 import { ensureAuthSchema } from "@/modules/auth/users";
 
-export type AuthTokenPurpose = "email_verify" | "password_reset";
+export type AuthTokenPurpose = "email_verify" | "password_reset" | "magic_login";
 
 const SQL_CREATE_AUTH_TOKENS = `
   CREATE TABLE IF NOT EXISTS auth_tokens (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id INT NOT NULL,
-    purpose ENUM('email_verify', 'password_reset') NOT NULL,
+    purpose ENUM('email_verify', 'password_reset', 'magic_login') NOT NULL,
     token_hash CHAR(64) NOT NULL,
     expires_at TIMESTAMP NOT NULL,
     used_at TIMESTAMP NULL DEFAULT NULL,
@@ -25,6 +25,8 @@ const SQL_CREATE_AUTH_TOKENS = `
 export const AUTH_TOKEN_TTL_MS: Record<AuthTokenPurpose, number> = {
   email_verify: 24 * 60 * 60 * 1000,
   password_reset: 60 * 60 * 1000,
+  /** One-time web entry from the Telegram marathon join. */
+  magic_login: 20 * 60 * 1000,
 };
 
 async function loadDefaultConnection(): Promise<SqlConnection> {
@@ -37,11 +39,16 @@ export async function ensureAuthTokenSchema(
 ): Promise<void> {
   await ensureSchemaOnce(
     "auth_tokens",
-    ["023_auth_tokens.sql"],
+    ["023_auth_tokens.sql", "079_magic_login_and_shadow_accounts.sql"],
     getConnection,
     async (connection) => {
       await ensureAuthSchema({ getConnection });
       await connection.execute(SQL_CREATE_AUTH_TOKENS, []);
+      await connection.execute(
+        `ALTER TABLE auth_tokens
+         MODIFY COLUMN purpose ENUM('email_verify', 'password_reset', 'magic_login') NOT NULL`,
+        [],
+      );
     },
   );
 }

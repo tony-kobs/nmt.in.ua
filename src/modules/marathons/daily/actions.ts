@@ -6,7 +6,12 @@ import { revalidatePath } from "next/cache";
 import { hasPermission } from "@/modules/auth/permissions";
 import { requireUser } from "@/modules/auth/getCurrentUser";
 import { createUser, CreateUserError } from "@/modules/auth/users";
+import {
+  attachGuestDiagnostic,
+  rememberGuestDiagnostic,
+} from "@/modules/diagnostic/attachGuestDiagnostic";
 import { sendRegistrationVerificationMail } from "@/modules/auth/emailMessages";
+import { isTermsConsentChecked } from "@/modules/auth/termsConsent";
 import { validateRegistrationInput } from "@/modules/auth/validateRegistration";
 import { safeInternalPath } from "@/lib/safeInternalPath";
 import { dayUnlockAt } from "./calendar";
@@ -856,6 +861,7 @@ type RegisterMarathonDeps = {
   createUser?: typeof createUser;
   joinParticipant?: typeof joinParticipant;
   sendVerificationMail?: typeof sendRegistrationVerificationMail;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
   rememberReturn?: (path: string) => Promise<void>;
   redirectTo?: (path: string) => never;
 };
@@ -900,6 +906,9 @@ export async function registerMarathonAction(
     }
   }
   if (!validated.ok) return go(`${back}?error=${validated.code}`);
+  if (!isTermsConsentChecked(formData.get("acceptTerms"))) {
+    return go(`${back}?error=termsRequired`);
+  }
   const value = validated.value;
   const create = deps.createUser ?? createUser;
   let userId = 0;
@@ -920,6 +929,7 @@ export async function registerMarathonAction(
         password,
         role: "student",
         cabinetScope: "full",
+        termsAccepted: true,
       });
       userId = user.id;
       break;
@@ -933,6 +943,7 @@ export async function registerMarathonAction(
     }
   }
   if (!userId) return go(`${back}?error=server`);
+  await rememberGuestDiagnostic(userId, deps.attachGuestDiagnostic);
   const join = deps.joinParticipant ?? joinParticipant;
   await join(marathon.id, userId, utmJsonFromForm(formData));
   await notifyMarathonRegistration({
