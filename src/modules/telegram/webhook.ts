@@ -8,6 +8,13 @@ import { completeTelegramTask } from "./completeTask";
 import { handleTaskCallback, parseTaskCallback, type TelegramReply } from "./taskInteraction";
 import { isDefaultMarathonMenuLabel, isMarathonCallbackData, isQuizKeyboardText } from "@/modules/marathons/daily/botPlay";
 import { TELEGRAM_TAKEN_MESSAGE } from "@/modules/marathons/daily/botLink";
+import {
+  handleQuickJoinAccept,
+  handleQuickJoinStart,
+  parseQuickJoinCallback,
+  parseQuickJoinStartPayload,
+  type QuickJoinDeps,
+} from "@/modules/marathons/daily/quickJoin";
 import { getTelegramTaskDetails } from "./taskDetails";
 import { getTelegramAccountProfile } from "./account";
 import { loadTelegramConnection } from "./schema";
@@ -20,7 +27,7 @@ import { intakeDecision, readPrivateNote, readSupportReplyPress } from "@/module
 
 type TelegramMessage = {
   chat?: { id?: number; type?: string };
-  from?: { id?: number; username?: string };
+  from?: { id?: number; username?: string; first_name?: string; last_name?: string };
   text?: string;
 };
 
@@ -56,6 +63,8 @@ export function parseTelegramStart(update: unknown): {
   chatId: string;
   userId: string;
   username?: string;
+  firstName?: string;
+  lastName?: string;
   payload: string | null;
 } | null {
   if (typeof update !== "object" || update === null) return null;
@@ -69,6 +78,8 @@ export function parseTelegramStart(update: unknown): {
     chatId: String(message.chat.id),
     userId: String(message.from.id),
     username: message.from.username,
+    firstName: typeof message.from.first_name === "string" ? message.from.first_name : undefined,
+    lastName: typeof message.from.last_name === "string" ? message.from.last_name : undefined,
     payload: match[1] ?? null,
   };
 }
@@ -93,6 +104,10 @@ export async function handleTelegramUpdate(
       token: string,
       identity: { userId: string; chatId: string; username?: string },
     ) => Promise<boolean | { ok: boolean; code?: string }>;
+    quickJoin?: QuickJoinDeps & {
+      start?: typeof handleQuickJoinStart;
+      accept?: typeof handleQuickJoinAccept;
+    };
     getProfile?: typeof getTelegramAccountProfile;
     menu?: Omit<MenuDeps, "getProfile" | "getTasks" | "getTodayTasks" | "referenceSecret" | "logError">;
     survey?: {
@@ -164,6 +179,23 @@ export async function handleTelegramUpdate(
     } catch (error) {
       log(error);
       return undefined;
+    }
+  }
+  async function withAccountKeyboard(reply: TelegramReply, userId: string): Promise<TelegramReply> {
+    if (reply.replyMarkup) return reply;
+    const keyboard = await accountKeyboard(userId);
+    return keyboard ? attachReplyKeyboard(reply, keyboard) : reply;
+  }
+  const quickPress = parseQuickJoinCallback(update);
+  if (quickPress) {
+    await acknowledgeQuietly(deps, quickPress.queryId);
+    try {
+      const accept = deps.quickJoin?.accept ?? handleQuickJoinAccept;
+      const reply = await accept(quickPress, quickPress.marathonId, deps.quickJoin);
+      return withAccountKeyboard(reply, quickPress.userId);
+    } catch (error) {
+      log(error);
+      return { chatId: quickPress.chatId, text: "Не вдалося записати вас у марафон. Спробуйте ще раз." };
     }
   }
   async function runMarathon(source: unknown): Promise<TelegramReply | null> {
@@ -315,6 +347,18 @@ export async function handleTelegramUpdate(
   }
   const start = parseTelegramStart(update);
   if (!start) return replyToMenuText(update);
+  if (start.payload?.startsWith("mqj_")) {
+    const marathonId = parseQuickJoinStartPayload(start.payload);
+    if (!marathonId) return { chatId: start.chatId, text: "Це посилання марафону недійсне." };
+    try {
+      const begin = deps.quickJoin?.start ?? handleQuickJoinStart;
+      const reply = await begin(start, marathonId, deps.quickJoin);
+      return withAccountKeyboard(reply, start.userId);
+    } catch (error) {
+      log(error);
+      return { chatId: start.chatId, text: "Не вдалося записати вас у марафон. Спробуйте ще раз." };
+    }
+  }
   if (start.payload && start.payload.startsWith("mth_") && start.payload.length !== 43) {
     try {
       const consumeMarathon = deps.consumeMarathon

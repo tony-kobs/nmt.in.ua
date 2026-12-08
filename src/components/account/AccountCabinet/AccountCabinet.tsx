@@ -21,6 +21,7 @@ import { AccountPhotoPanel } from "./AccountPhotoPanel";
 import { NotificationSettings } from "./NotificationSettings";
 import { TelegramLinkControl } from "./TelegramLinkControl";
 import { PromoRedeemPanel } from "./PromoRedeemPanel";
+import { ClaimWebAccountPanel } from "./ClaimWebAccountPanel";
 import type { UserChannelPreferences } from "@/modules/notifications/channels";
 import type { RecentResultItem } from "@/modules/results/getRecentResults";
 import type { TeacherProfile } from "@/modules/teachers/types";
@@ -127,6 +128,7 @@ export function AccountCabinet({
 
       {!isPlatformStaff(user.role) ? <RecentResults items={recentResults} /> : null}
 
+      {user.passwordUnset ? <ClaimWebAccountPanel /> : (
       <section className={css.panel} aria-labelledby="account-password-title">
         <div>
           <h2 id="account-password-title" className={css.panelTitle}>
@@ -194,6 +196,7 @@ export function AccountCabinet({
           </button>
         </form>
       </section>
+      )}
 
       <section className={css.panel} aria-labelledby="account-logout-title">
         <div>

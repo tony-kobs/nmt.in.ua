@@ -37,6 +37,8 @@ import {
   sendPasswordResetMail,
   sendRegistrationVerificationMail,
 } from "./emailMessages";
+import { claimWebAccount, type ClaimWebAccountCode } from "./claimWebAccount";
+import { openMagicLogin } from "./magicLogin";
 import { needsEmailVerification } from "./needsEmailVerification";
 import {
   removeAvatar,
@@ -111,7 +113,8 @@ export async function loginAction(
   const checkPassword = deps.verifyPassword ?? verifyPassword;
   const user = await lookup(email);
 
-  if (!user || !checkPassword(password, user.passwordHash)) {
+  const passwordOk = user ? checkPassword(password, user.passwordHash) : false;
+  if (!user || !passwordOk || user.passwordUnset) {
     return { status: "error", code: "invalidCredentials" };
   }
 
@@ -259,6 +262,64 @@ export async function registerAction(
   const destination = mailed ? checkEmail : `${checkEmail}&mail=failed`;
   if (deps.redirectTo) return deps.redirectTo(destination);
   redirect(destination);
+}
+
+export type ClaimWebAccountActionState =
+  | { status: "idle" }
+  | { status: "ok" }
+  | { status: "error"; code: ClaimWebAccountCode };
+
+export async function claimWebAccountAction(
+  _prev: ClaimWebAccountActionState,
+  formData: FormData,
+): Promise<ClaimWebAccountActionState> {
+  const user = await requireUser();
+  const result = await claimWebAccount({
+    userId: user.id,
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+    passwordConfirm: String(formData.get("passwordConfirm") ?? ""),
+  });
+  if (!result.ok) return { status: "error", code: result.code };
+  revalidatePath("/account");
+  return { status: "ok" };
+}
+
+/**
+ * One-time web entry from the Telegram marathon button.
+ * The page shows a confirm button first, so opening the link does not burn the token.
+ */
+export async function consumeMagicLoginAction(formData: FormData): Promise<void> {
+  const opened = await openMagicLogin(String(formData.get("token") ?? ""));
+  if (!opened.ok) redirect(`/login/magic?error=${opened.code}`);
+  const user = opened.user;
+  try {
+    await recordLoginPresence(user.id);
+  } catch (error) {
+    console.error("magic login presence", error);
+  }
+  try {
+    const { cancelDeletionOnLogin } = await import("@/modules/admin-profiles/accountDeletion");
+    const { getConnection } = await import("@/lib/db/mysql");
+    await cancelDeletionOnLogin(user.id, { getConnection });
+  } catch (error) {
+    console.error("magic login: cancel scheduled deletion failed", error);
+  }
+  await setSessionCookie(user);
+  if (user.role === "student") {
+    try {
+      await applySignupAttribution(user.id);
+    } catch (error) {
+      console.error("magic login attribution", error);
+    }
+  }
+  try {
+    await rememberGuestDiagnostic(user.id);
+  } catch (error) {
+    console.error("magic login diagnostic", error);
+  }
+  const nextPath = safeInternalPath(formData.get("next"));
+  redirect(user.role === "parent" ? parentAfterLoginPath(nextPath) : nextPath);
 }
 
 export async function logoutAction(): Promise<void> {
