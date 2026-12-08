@@ -213,6 +213,23 @@
     "savePassword": "Passwort speichern",
     "saving": "Wird gespeichert…",
     "passwordSaved": "Passwort aktualisiert.",
+    "claimTitle": "E-Mail und Passwort",
+    "claimLead": "Gerade geht der Einstieg nur über Telegram. Füge E-Mail und Passwort hinzu, um die Website ohne den Bot zu nutzen. Wenn diese E-Mail schon zu einem anderen Konto gehört, verbinden wir sie nicht: melde dich dort an und verknüpfe Telegram, oder schreib an den Support.",
+    "claimEmail": "E-Mail",
+    "claimPassword": "Passwort",
+    "claimPasswordConfirm": "Passwort wiederholen",
+    "claimSubmit": "E-Mail und Passwort speichern",
+    "claimSaved": "E-Mail gespeichert. Bestätige sie über den Brief, dann kannst du dich mit dem Passwort anmelden.",
+    "claimErrors": {
+      "requiredFields": "Bitte alle Felder ausfüllen.",
+      "invalidEmail": "Das sieht nicht nach einer E-Mail-Adresse aus.",
+      "passwordTooShort": "Das Passwort ist zu kurz.",
+      "passwordTooLong": "Das Passwort ist zu lang.",
+      "passwordMismatch": "Die Bestätigung stimmt nicht mit dem Passwort überein.",
+      "emailTaken": "Diese E-Mail gehört schon zu einem anderen Konto. Melde dich dort an und verknüpfe Telegram, oder schreib an den Support. Dieses Konto bleibt getrennt.",
+      "alreadyWeb": "Dieses Konto hat schon eine E-Mail.",
+      "server": "Speichern ist nicht gelungen. Versuch es erneut."
+    },
     "logoutTitle": "Abmelden",
     "logoutLead": "Die Sitzung auf diesem Gerät beenden.",
     "logout": "Abmelden",
@@ -1050,6 +1067,9 @@
     "notReadyEmpty": "Ohne Aufgaben: {days}. Jeder Tag braucht mindestens eine Aufgabe.",
     "joinTitle": "Am Marathon teilnehmen",
     "joinLead": "Lege ein Konto an, um «{title}» zu machen. Bestätige die E-Mail — dann öffnet sich die Beschreibung.",
+    "joinTelegram": "In Telegram mitmachen",
+    "joinTelegramLead": "Ein Tippen im Bot — und du bist bei «{title}». E-Mail und Passwort kannst du später im Konto hinzufügen.",
+    "joinEmailSummary": "Oder per E-Mail",
     "name": "Name",
     "email": "E-Mail",
     "password": "Passwort",
@@ -1641,7 +1661,8 @@
       "passwordMismatch": "Die Passwörter stimmen nicht überein.",
       "loginTaken": "Dieser Login ist schon vergeben.",
       "emailTaken": "Diese E-Mail ist schon registriert.",
-      "reservedLogin": "Dieser Login ist reserviert."
+      "reservedLogin": "Dieser Login ist reserviert.",
+      "termsRequired": "Setze das Häkchen: die Zustimmung zu den Nutzungsregeln und zur Datenschutzerklärung ist nötig."
     }
   },
   "MarathonLeaderboard": {
@@ -1862,6 +1883,8 @@
       "teachers": "Lehrkraft",
       "faq": "Fragen",
       "topics": "NMT-Themen",
+      "rules": "Regeln",
+      "privacy": "Datenschutz",
       "login": "Anmelden",
       "register": "Konto erstellen",
       "cabinet": "Arbeitsbereich"
@@ -2128,6 +2151,7 @@
     "password": "Passwort",
     "passwordHint": "Mindestens {min} Zeichen.",
     "passwordConfirm": "Passwort bestätigen",
+    "termsConsent": "Ich stimme den <rules>Nutzungsregeln</rules> und der <privacy>Datenschutzerklärung</privacy> zu.",
     "submitting": "Wird erstellt…",
     "submit": "Registrieren",
     "haveAccount": "Bereits ein Konto?",
@@ -2143,6 +2167,7 @@
       "loginTaken": "Dieser Login ist bereits vergeben.",
       "emailTaken": "Diese E-Mail wird bereits verwendet.",
       "reservedLogin": "Dieser Login ist für Demos reserviert.",
+      "termsRequired": "Setze das Häkchen: die Zustimmung zu den Nutzungsregeln und zur Datenschutzerklärung ist nötig.",
       "serverError": "Konto konnte nicht erstellt werden. Bitte später erneut versuchen."
     },
     "roleLabel": "Wer registriert sich?",
@@ -2401,6 +2426,66 @@
     "countLeadUnknown": "Eine kurze Beschreibung von „{name}“ wird noch vorbereitet.",
     "levels": "Stufen: {levels}."
   },
+  "Legal": {
+    "also": "Siehe auch",
+    "rules": {
+      "title": "Nutzungsregeln",
+      "lead": "Diese Regeln gelten für LevelUP (nmt.in.ua), ein Lernkabinett zur Vorbereitung auf die NMT in Mathematik.",
+      "updated": "Fassung vom 3. Dezember 2026.",
+      "sections": {
+        "account": {
+          "title": "Konto",
+          "body": "Um ein Kabinett zu erstellen, gib Name, E-Mail und Passwort an und setze das Häkchen zur Zustimmung zu diesen Regeln und zur Datenschutzerklärung. Das Passwort kennst nur du. Ein Konto gehört einer Person — gib es nicht weiter."
+        },
+        "study": {
+          "title": "Lernen",
+          "body": "Im Kabinett gibt es Tests nach Themen, einen Simulator, ein Lehrbuch, einen Marathon und Ergebnisse. Das ist Training, nicht die offizielle Prüfung. Die NMT führt das Ukrainische Zentrum für Bildungsqualität durch."
+        },
+        "conduct": {
+          "title": "So nutzt du die Seite",
+          "body": "Versuche nicht, in ein fremdes Konto zu kommen, die Seite zu stören oder Daten anderer Menschen zu sammeln. Eine Lehrkraft sieht Ergebnisse nur der eigenen Schüler. Eltern sehen nur das Kind, das die Einladung geschickt hat."
+        },
+        "changes": {
+          "title": "Änderungen",
+          "body": "Der Text auf dieser Seite kann aktualisiert werden. Eine neue Fassung gilt ab der Veröffentlichung. Wenn du die Seite danach weiter nutzt, stimmst du den aktualisierten Regeln zu."
+        }
+      }
+    },
+    "privacy": {
+      "title": "Datenschutzerklärung",
+      "lead": "Hier steht, welche Daten LevelUP (nmt.in.ua) speichert und warum. Das ist ein Lernprojekt, keine Kundendatenbank zum Verkauf.",
+      "updated": "Fassung vom 3. Dezember 2026.",
+      "sections": {
+        "data": {
+          "title": "Welche Daten",
+          "body": "Name, E-Mail, Passwort-Hash und Rolle im Kabinett. Danach Testergebnisse, Zeit der Versuche und Fortschritt. Wenn du es einschaltest: Profilfoto, Telegram, E-Mail und Hinweise. Ein Promocode und ein Lehrkraft-Link werden gespeichert, damit der Zugang aufgeht und die Verknüpfung entsteht."
+        },
+        "purpose": {
+          "title": "Wozu",
+          "body": "Um das Kabinett zu erstellen, die E-Mail zu bestätigen, das Passwort zurückzusetzen und dir den Fortschritt zu zeigen. Hinweise gehen nur, wenn du sie eingeschaltet hast. Der Zeitpunkt der Zustimmung zu den Regeln und zu dieser Erklärung bleibt im Konto."
+        },
+        "sharing": {
+          "title": "Wer sie erhält",
+          "body": "Daten werden nicht verkauft. Die Bestätigungsmail geht über einen Mail-Dienst. Telegram-Nachrichten nur, wenn du den Bot selbst verbindest."
+        },
+        "retention": {
+          "title": "Wie lange",
+          "body": "Solange das Konto besteht. Das Löschen nimmt den Zugang zum Kabinett. Sitzung, Sprache, Promocode und Lehrkraft-Link bleiben in Cookies: die Sitzung, solange du im Kabinett bist, die Sprache, damit wir nicht erneut fragen, Promocode und Link etwa 30 Tage."
+        }
+      }
+    }
+  },
+  "MagicLogin": {
+    "title": "Anmeldung aus Telegram",
+    "description": "Ein einmaliger Link aus dem Bot öffnet das Konto ohne Passwort.",
+    "lead": "Der Link aus dem Bot gilt ein paar Minuten und nur einmal. Drück die Taste, um dich anzumelden.",
+    "missing": "In diesem Link fehlt der Code. Öffne einen neuen aus dem Bot.",
+    "submit": "Ins Konto",
+    "used": "Dieser Link wurde schon benutzt. Schick dem Bot erneut /start.",
+    "expired": "Die Frist des Links ist abgelaufen. Schick dem Bot erneut /start.",
+    "banned": "Dieses Konto ist gesperrt.",
+    "invalid": "Der Link ist ungültig. Schick dem Bot erneut /start."
+  },
   "Metadata": {
     "welcome": {
       "title": "NMT-Vorbereitung in Mathematik",
@@ -2439,6 +2524,14 @@
     "register": {
       "title": "Registrierung",
       "description": "Erstelle ein Schülerkonto bei LevelUP: Name, E-Mail und Passwort."
+    },
+    "rules": {
+      "title": "Nutzungsregeln",
+      "description": "Nutzungsregeln für das Lernkabinett LevelUP zur Vorbereitung auf die NMT in Mathematik."
+    },
+    "privacy": {
+      "title": "Datenschutzerklärung",
+      "description": "Welche Daten LevelUP speichert, warum sie nötig sind und wie lange sie im Konto bleiben."
     },
     "teacherRegister": {
       "title": "Registrierung für Lehrkräfte",

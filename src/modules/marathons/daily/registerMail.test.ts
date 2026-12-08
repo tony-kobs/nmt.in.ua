@@ -21,6 +21,21 @@ const student: AuthUser = {
   emailVerifyRequired: true,
 };
 
+function joinFormWithoutConsent(): FormData {
+  const form = joinForm();
+  form.delete("acceptTerms");
+  return form;
+}
+
+const quietAttach = async () => ({
+  claimed: false,
+  taskSessions: 0,
+  taskMappings: 0,
+  selfScores: 0,
+  skippedSessions: 0,
+  pendingGuestRows: 0,
+});
+
 function joinForm(): FormData {
   const form = new FormData();
   form.set("slug", "math-5");
@@ -28,6 +43,7 @@ function joinForm(): FormData {
   form.set("email", "pupil@school.ua");
   form.set("password", "correct-horse");
   form.set("passwordConfirm", "correct-horse");
+  form.set("acceptTerms", "1");
   return form;
 }
 
@@ -45,7 +61,12 @@ test("marathon join sends the verification letter before check-email", async () 
           assert.equal(input.role, "student");
           assert.equal(input.cabinetScope, "full");
           assert.equal(input.email, "pupil@school.ua");
+          assert.equal(input.termsAccepted, true);
           return student;
+        },
+        attachGuestDiagnostic: async (userId) => {
+          events.push(`attach:${userId}`);
+          return quietAttach();
         },
         joinParticipant: async (marathonId, userId) => {
           events.push(`join:${marathonId}:${userId}`);
@@ -70,6 +91,7 @@ test("marathon join sends the verification letter before check-email", async () 
   assert.deepEqual(events, [
     "marathon",
     "user",
+    "attach:77",
     "join:5:77",
     "mail:pupil@school.ua",
     "return:/marathon/math-5/map",
@@ -83,6 +105,7 @@ test("marathon join points at resend when the first letter does not leave", asyn
       registerMarathonAction(joinForm(), {
         loadMarathon: async () => ({ id: 5, status: "active" }),
         createUser: async () => student,
+        attachGuestDiagnostic: quietAttach,
         joinParticipant: async () => {},
         sendVerificationMail: async () => ({ ok: false }),
         rememberReturn: async () => {},
@@ -134,6 +157,7 @@ test("draft registration returns to the public waiting page", async () => {
       registerMarathonAction(joinForm(), {
         loadMarathon: async () => ({ id: 5, status: "draft" }),
         createUser: async () => student,
+        attachGuestDiagnostic: quietAttach,
         joinParticipant: async () => {},
         sendVerificationMail: async () => ({ ok: true }),
         rememberReturn: async (path) => {
@@ -161,6 +185,7 @@ test("active registration before the start returns to the waiting page", async (
           daysCount: 3,
         }),
         createUser: async () => student,
+        attachGuestDiagnostic: quietAttach,
         joinParticipant: async () => {},
         sendVerificationMail: async () => ({ ok: true }),
         rememberReturn: async (path) => {
@@ -173,4 +198,27 @@ test("active registration before the start returns to the waiting page", async (
     (error: unknown) => error instanceof Redirected,
   );
   assert.equal(returnPath, "/marathon/math-5?joined=1");
+});
+
+test("marathon join does not create an account without the consent checkbox", async () => {
+  let created = false;
+  await assert.rejects(
+    () =>
+      registerMarathonAction(joinFormWithoutConsent(), {
+        loadMarathon: async () => ({ id: 5, status: "active" }),
+        createUser: async () => {
+          created = true;
+          return student;
+        },
+        redirectTo: (path) => {
+          throw new Redirected(path);
+        },
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof Redirected);
+      assert.equal(error.path, "/marathon/math-5/join?error=termsRequired");
+      return true;
+    },
+  );
+  assert.equal(created, false);
 });

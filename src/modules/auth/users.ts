@@ -13,6 +13,7 @@ const SQL_CREATE_USERS = `
     id INT NOT NULL AUTO_INCREMENT,
     login VARCHAR(50) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
+    password_unset TINYINT(1) NOT NULL DEFAULT 0,
     display_name VARCHAR(100) NOT NULL,
     email VARCHAR(255) NULL,
     email_verified_at TIMESTAMP NULL DEFAULT NULL,
@@ -23,6 +24,7 @@ const SQL_CREATE_USERS = `
     last_login_at TIMESTAMP NULL DEFAULT NULL,
     last_seen_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    terms_accepted_at TIMESTAMP NULL DEFAULT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_app_users_login (login),
     UNIQUE KEY uq_app_users_email (email)
@@ -30,7 +32,7 @@ const SQL_CREATE_USERS = `
 `;
 
 const SQL_FIND_BY_LOGIN = `
-  SELECT u.id, u.login, u.password_hash, u.display_name, u.role, u.cabinet_scope,
+  SELECT u.id, u.login, u.password_hash, u.password_unset, u.display_name, u.role, u.cabinet_scope,
          u.is_banned, u.email, u.email_verified_at, u.email_verify_required,
          UNIX_TIMESTAMP(a.updated_at) AS avatar_rev
   FROM ${AUTH_USERS_TABLE} u
@@ -40,7 +42,7 @@ const SQL_FIND_BY_LOGIN = `
 `;
 
 const SQL_FIND_BY_ID = `
-  SELECT u.id, u.login, u.display_name, u.role, u.cabinet_scope, u.is_banned,
+  SELECT u.id, u.login, u.password_unset, u.display_name, u.role, u.cabinet_scope, u.is_banned,
          u.email, u.email_verified_at, u.email_verify_required,
          UNIX_TIMESTAMP(a.updated_at) AS avatar_rev
   FROM ${AUTH_USERS_TABLE} u
@@ -50,7 +52,7 @@ const SQL_FIND_BY_ID = `
 `;
 
 const SQL_FIND_BY_EMAIL = `
-  SELECT u.id, u.login, u.password_hash, u.display_name, u.role, u.cabinet_scope,
+  SELECT u.id, u.login, u.password_hash, u.password_unset, u.display_name, u.role, u.cabinet_scope,
          u.is_banned, u.email, u.email_verified_at, u.email_verify_required,
          UNIX_TIMESTAMP(a.updated_at) AS avatar_rev
   FROM ${AUTH_USERS_TABLE} u
@@ -63,6 +65,7 @@ type UserRow = {
   id: number;
   login: string;
   password_hash?: string;
+  password_unset?: number | boolean | null;
   display_name: string;
   role: UserRole;
   cabinet_scope?: string | null;
@@ -113,6 +116,9 @@ function mapUser(row: UserRow): AuthUser {
   }
   if (isTruthyFlag(row.email_verify_required)) {
     user.emailVerifyRequired = true;
+  }
+  if (isTruthyFlag(row.password_unset)) {
+    user.passwordUnset = true;
   }
   const avatarRev = mapAvatarRev(row.avatar_rev);
   if (avatarRev) {
@@ -202,6 +208,8 @@ const AUTH_MIGRATIONS = [
   "066_app_users_dev_role.sql",
   "075_parent_dashboard.sql",
   "076_promo_codes.sql",
+  "078_app_users_terms_accepted.sql",
+  "079_magic_login_and_shadow_accounts.sql",
 ];
 
 async function runAuthSchemaMigration(connection: SqlConnection): Promise<void> {
@@ -271,6 +279,16 @@ async function runAuthSchemaMigration(connection: SqlConnection): Promise<void> 
       connection,
       "deletion_reminder_sent_at",
       "deletion_reminder_sent_at TIMESTAMP NULL DEFAULT NULL",
+    );
+    await ensureUserColumn(
+      connection,
+      "terms_accepted_at",
+      "terms_accepted_at TIMESTAMP NULL DEFAULT NULL",
+    );
+    await ensureUserColumn(
+      connection,
+      "password_unset",
+      "password_unset TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash",
     );
     await ensureEmailUniqueIndex(connection);
     await connection.execute(SQL_CREATE_USER_AVATARS, []);
@@ -402,8 +420,8 @@ export async function markEmailVerified(
 
 const SQL_INSERT_USER = `
   INSERT INTO ${AUTH_USERS_TABLE}
-    (login, password_hash, display_name, role, email, email_verified_at, email_verify_required, cabinet_scope)
-  VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+    (login, password_hash, display_name, role, email, email_verified_at, email_verify_required, cabinet_scope, terms_accepted_at, password_unset)
+  VALUES (?, ?, ?, ?, ?, NULL, ?, ?, IF(? = 1, CURRENT_TIMESTAMP, NULL), ?)
 `;
 
 export type CreateUserInput = {
@@ -415,6 +433,10 @@ export type CreateUserInput = {
   email?: string | null;
   /** Daily-marathon join sets `marathon`. Everything else stays `full`. */
   cabinetScope?: CabinetScope;
+  /** True only when this person ticked the registration consent box. */
+  termsAccepted?: boolean;
+  /** Telegram quick-join: the stored hash is not a password the person knows. */
+  passwordUnset?: boolean;
 };
 
 export type CreateUserRecordInput = {
@@ -424,6 +446,10 @@ export type CreateUserRecordInput = {
   role: UserRole;
   email?: string | null;
   cabinetScope?: CabinetScope;
+  /** True only when this person ticked the registration consent box. */
+  termsAccepted?: boolean;
+  /** Telegram quick-join: the stored hash is not a password the person knows. */
+  passwordUnset?: boolean;
 };
 
 export class CreateUserError extends Error {
@@ -474,6 +500,7 @@ export async function insertUserOnConnection(
     const emailVerifyRequired = email ? 1 : 0;
     const cabinetScope: CabinetScope =
       input.cabinetScope === "marathon" ? "marathon" : "full";
+    const passwordUnset = input.passwordUnset === true;
     const result = await connection.execute(SQL_INSERT_USER, [
       input.login,
       input.passwordHash,
@@ -482,6 +509,8 @@ export async function insertUserOnConnection(
       email,
       emailVerifyRequired,
       cabinetScope,
+      input.termsAccepted ? 1 : 0,
+      passwordUnset ? 1 : 0,
     ]);
     return {
       id: result.insertId,
@@ -490,6 +519,7 @@ export async function insertUserOnConnection(
       role: input.role,
       cabinetScope,
       ...(email ? { email, emailVerifyRequired: true } : {}),
+      ...(passwordUnset ? { passwordUnset: true } : {}),
     };
   } catch (error) {
     mapDupOrThrow(error);
@@ -548,6 +578,8 @@ export async function createUser(
       role,
       email: input.email ?? null,
       cabinetScope: input.cabinetScope,
+      termsAccepted: input.termsAccepted === true,
+      passwordUnset: input.passwordUnset === true,
     },
     deps,
   );

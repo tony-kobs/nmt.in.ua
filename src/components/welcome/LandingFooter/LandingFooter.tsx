@@ -13,6 +13,8 @@ const FOOTER_LINKS = [
   { key: "teachers", href: "#teachers" },
   { key: "faq", href: "#faq" },
   { key: "topics", href: "/nmt/temy" },
+  { key: "rules", href: "/rules" },
+  { key: "privacy", href: "/privacy" },
 ] as const;
 
 function footerHref(href: string, cabinet: boolean): string {
@@ -35,7 +37,7 @@ export async function LandingFooter({
     <footer className={css.footer}>
       <div className={css.container}>
         <div className={css.footerInner}>
-          <div>
+          <div className={css.footerBrand}>
             <p className={css.brand} translate="no">
               <span className={css.brandGlyph} aria-hidden>
                 <BrandMark />
