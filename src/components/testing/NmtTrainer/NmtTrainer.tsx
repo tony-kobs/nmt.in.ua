@@ -18,6 +18,7 @@ import type { SessionMistakeItem } from "@/modules/testing/getSessionMistakeRevi
 import type { RecommendedAction } from "@/modules/recommendations";
 import { TopicTrainerSummary } from "@/components/testing/TopicTrainerSummary";
 import { MathText } from "@/components/ui/MathText";
+import { askConfirm, dismissConfirm } from "@/components/ui/ConfirmDialog/ConfirmDialog";
 import { NmtMatchTask } from "@/components/testing/NmtMatchTask/NmtMatchTask";
 import { TestTaskCard, optionLetter, taskKicker } from "@/components/testing/TestTaskCard";
 import cardCss from "@/components/testing/TestTaskCard/TestTaskCard.module.css";
@@ -26,7 +27,13 @@ import { NMT_DURATION_SEC } from "@/modules/testing/sessionElapsed";
 import { cleanNumericDraft, isCompleteNumber } from "@/modules/testing/openAnswerFormat";
 
 import styles from "./NmtTrainer.module.css";
-import { buildMatchAnswer, clampTaskIndex, formatNmtClock, matchLetterAt } from "./nmtSession";
+import {
+  buildMatchAnswer,
+  clampTaskIndex,
+  finishConfirmMessage,
+  formatNmtClock,
+  matchLetterAt,
+} from "./nmtSession";
 
 type NmtTrainerProps = {
   sessionId: number;
@@ -125,6 +132,8 @@ export function NmtTrainer({
   const finish = useCallback(
     async (options: { timedOut?: boolean } = {}) => {
       if (isFinishing || summary || finishingRef.current) return;
+      // Time is up: a "finish the test?" question still on screen no longer applies.
+      if (options.timedOut) dismissConfirm();
       finishingRef.current = true;
       setIsFinishing(true);
       setError(null);
@@ -151,6 +160,15 @@ export function NmtTrainer({
     },
     [isFinishing, summary, sessionId, locale],
   );
+
+  async function confirmFinish() {
+    const ok = await askConfirm(finishConfirmMessage(t, answeredCount, tasks.length), {
+      title: t("finishConfirmTitle"),
+      confirm: t("finishTest"),
+      cancel: t("continueTest"),
+    });
+    if (ok) void finish();
+  }
 
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -256,7 +274,7 @@ export function NmtTrainer({
           <button
             type="button"
             className={styles.finishButton}
-            onClick={() => void finish()}
+            onClick={() => void confirmFinish()}
             disabled={isFinishing}
           >
             {isFinishing ? t("finishing") : t("finishTest")}

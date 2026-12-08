@@ -4,15 +4,16 @@ import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import css from "./ConfirmDialog.module.css";
 
-type PendingConfirm = {
-  message: string;
-  resolve: (ok: boolean) => void;
-};
-
 type ConfirmCopy = {
   confirm: string;
   cancel: string;
   title: string;
+};
+
+type PendingConfirm = {
+  message: string;
+  labels?: Partial<ConfirmCopy>;
+  resolve: (ok: boolean) => void;
 };
 
 const COPY: Record<string, ConfirmCopy> = {
@@ -22,15 +23,29 @@ const COPY: Record<string, ConfirmCopy> = {
 };
 
 let setPending: ((next: PendingConfirm | null) => void) | null = null;
+let active: PendingConfirm | null = null;
 
-/** Modal confirm. Falls back to `window.confirm` if the host is not mounted. */
-export function askConfirm(message: string): Promise<boolean> {
+/**
+ * Modal confirm. Falls back to `window.confirm` if the host is not mounted.
+ * `labels` replace the default title and button texts (already translated).
+ */
+export function askConfirm(message: string, labels?: Partial<ConfirmCopy>): Promise<boolean> {
   if (!setPending) {
     return Promise.resolve(window.confirm(message));
   }
   return new Promise((resolve) => {
-    setPending?.({ message, resolve });
+    active = { message, labels, resolve };
+    setPending?.(active);
   });
+}
+
+/** Closes an open confirm as if it was cancelled, e.g. when a timer ended the action. */
+export function dismissConfirm(): void {
+  const pending = active;
+  if (!pending) return;
+  active = null;
+  pending.resolve(false);
+  setPending?.(null);
 }
 
 /**
@@ -57,7 +72,7 @@ export function guardConfirmedSubmit(
 export function ConfirmHost({ locale }: { locale: string }) {
   const [pending, setLocal] = useState<PendingConfirm | null>(null);
   const titleId = useId();
-  const copy = COPY[locale] ?? COPY.uk;
+  const defaults = COPY[locale] ?? COPY.uk;
 
   useEffect(() => {
     setPending = setLocal;
@@ -70,6 +85,7 @@ export function ConfirmHost({ locale }: { locale: string }) {
     if (!pending) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        active = null;
         pending.resolve(false);
         setLocal(null);
       }
@@ -79,8 +95,10 @@ export function ConfirmHost({ locale }: { locale: string }) {
   }, [pending]);
 
   if (!pending || typeof document === "undefined") return null;
+  const copy = { ...defaults, ...pending.labels };
 
   function close(ok: boolean) {
+    active = null;
     pending?.resolve(ok);
     setLocal(null);
   }
