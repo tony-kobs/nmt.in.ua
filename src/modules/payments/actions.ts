@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { findUserById } from "@/modules/auth/users";
+import { rememberGuestDiagnostic } from "@/modules/diagnostic/attachGuestDiagnostic";
 import { setSessionCookie } from "@/modules/auth/getCurrentUser";
 import { recordLoginPresence } from "@/modules/auth/presence";
 import {
@@ -111,6 +112,7 @@ export async function claimTeacherSessionAction(
   }
   await recordLoginPresence(user.id);
   await setSessionCookie(user);
+  await rememberGuestDiagnostic(user.id);
   try {
     await clearTeacherPayCookie();
   } catch (error) {
@@ -176,6 +178,7 @@ export async function simulateTeacherPaymentSuccessAction(
 
   await recordLoginPresence(result.user.id);
   await setSessionCookie(result.user);
+  await rememberGuestDiagnostic(result.user.id);
   try {
     await clearTeacherPayCookie();
   } catch (error) {

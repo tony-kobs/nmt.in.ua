@@ -3,8 +3,10 @@
 import { redirect } from "next/navigation";
 
 import { safeInternalPath } from "@/lib/safeInternalPath";
-import { claimGuestProgress } from "@/modules/diagnostic/claimGuestProgress";
-import { clearGuestCookie } from "./guestToken";
+import {
+  attachGuestDiagnostic,
+  rememberGuestDiagnostic,
+} from "@/modules/diagnostic/attachGuestDiagnostic";
 import { verifyPassword } from "./password";
 import {
   clearSessionCookie,
@@ -35,6 +37,8 @@ import {
   sendPasswordResetMail,
   sendRegistrationVerificationMail,
 } from "./emailMessages";
+import { claimWebAccount, type ClaimWebAccountCode } from "./claimWebAccount";
+import { openMagicLogin } from "./magicLogin";
 import { needsEmailVerification } from "./needsEmailVerification";
 import {
   removeAvatar,
@@ -52,9 +56,10 @@ import {
 } from "@/validations/authValidation";
 import { validateSchema } from "@/validations/parse";
 import { loginCandidatesFromEmail } from "./loginFromEmail";
+import { isTermsConsentChecked } from "./termsConsent";
 import {
   validateRegistrationInput,
-  type RegistrationFieldError,
+  type PublicRegistrationError,
 } from "./validateRegistration";
 import { applySignupAttribution } from "@/modules/promo/attribution";
 import { normalizePromoCode, normalizeTeacherRef } from "@/modules/promo/values";
@@ -71,7 +76,7 @@ export type LoginActionState =
 
 export type RegisterActionState =
   | { status: "idle" }
-  | { status: "error", code: RegistrationFieldError | "serverError" };
+  | { status: "error", code: PublicRegistrationError | "serverError" };
 
 type LoginActionDeps = {
   findUserByEmail?: typeof findUserByEmail;
@@ -80,6 +85,7 @@ type LoginActionDeps = {
   setSessionCookie?: typeof setSessionCookie;
   redirectTo?: (path: string) => never;
   cancelDeletion?: (userId: number) => Promise<void>;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
 };
 
 export async function loginAction(
@@ -107,7 +113,8 @@ export async function loginAction(
   const checkPassword = deps.verifyPassword ?? verifyPassword;
   const user = await lookup(email);
 
-  if (!user || !checkPassword(password, user.passwordHash)) {
+  const passwordOk = user ? checkPassword(password, user.passwordHash) : false;
+  if (!user || !passwordOk || user.passwordUnset) {
     return { status: "error", code: "invalidCredentials" };
   }
 
@@ -139,6 +146,7 @@ export async function loginAction(
       console.error("login: attribution failed", error);
     }
   }
+  await rememberGuestDiagnostic(user.id, deps.attachGuestDiagnostic);
   const destination = user.role === "parent" ? parentAfterLoginPath(nextPath) : nextPath;
   if (deps.redirectTo) return deps.redirectTo(destination);
   redirect(destination);
@@ -152,8 +160,7 @@ export async function loginAction(
 type RegisterActionDeps = {
   createUser?: typeof createUser;
   sendVerificationMail?: typeof sendRegistrationVerificationMail;
-  claimGuestProgress?: typeof claimGuestProgress;
-  clearGuestCookie?: typeof clearGuestCookie;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
   redirectTo?: (path: string) => never;
 };
 
@@ -170,11 +177,12 @@ export async function registerAction(
   const roleRaw = String(formData.get("role") ?? "student").trim();
   const role = roleRaw === "teacher" ? "teacher" : "student";
 
+  const termsAccepted = isTermsConsentChecked(formData.get("acceptTerms"));
   const create = deps.createUser ?? createUser;
   let userId: number | null = null;
   let createdEmail = "";
   let createdName = "";
-  let fieldError: RegistrationFieldError | null = null;
+  let fieldError: PublicRegistrationError | null = null;
   for (const login of loginCandidatesFromEmail(email)) {
     const attempt = validateRegistrationInput({
       login,
@@ -190,6 +198,10 @@ export async function registerAction(
       fieldError = attempt.code;
       break;
     }
+    if (!termsAccepted) {
+      fieldError = "termsRequired";
+      break;
+    }
     try {
       const user = await create({
         login: attempt.value.login,
@@ -197,6 +209,7 @@ export async function registerAction(
         email: attempt.value.email,
         password: attempt.value.password,
         role,
+        termsAccepted: true,
       });
       userId = user.id;
       createdEmail = attempt.value.email;
@@ -230,18 +243,7 @@ export async function registerAction(
     }
   }
 
-  if (role === "student" && formData.get("from") === "diagnostic") {
-    try {
-      const claim = deps.claimGuestProgress ?? claimGuestProgress;
-      const result = await claim(userId);
-      if (result.claimed) {
-        const clearGuest = deps.clearGuestCookie ?? clearGuestCookie;
-        await clearGuest();
-      }
-    } catch (error) {
-      console.error("registerAction: claimGuestProgress failed", error);
-    }
-  }
+  await rememberGuestDiagnostic(userId, deps.attachGuestDiagnostic);
 
   let mailed = false;
   try {
@@ -260,6 +262,64 @@ export async function registerAction(
   const destination = mailed ? checkEmail : `${checkEmail}&mail=failed`;
   if (deps.redirectTo) return deps.redirectTo(destination);
   redirect(destination);
+}
+
+export type ClaimWebAccountActionState =
+  | { status: "idle" }
+  | { status: "ok" }
+  | { status: "error"; code: ClaimWebAccountCode };
+
+export async function claimWebAccountAction(
+  _prev: ClaimWebAccountActionState,
+  formData: FormData,
+): Promise<ClaimWebAccountActionState> {
+  const user = await requireUser();
+  const result = await claimWebAccount({
+    userId: user.id,
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+    passwordConfirm: String(formData.get("passwordConfirm") ?? ""),
+  });
+  if (!result.ok) return { status: "error", code: result.code };
+  revalidatePath("/account");
+  return { status: "ok" };
+}
+
+/**
+ * One-time web entry from the Telegram marathon button.
+ * The page shows a confirm button first, so opening the link does not burn the token.
+ */
+export async function consumeMagicLoginAction(formData: FormData): Promise<void> {
+  const opened = await openMagicLogin(String(formData.get("token") ?? ""));
+  if (!opened.ok) redirect(`/login/magic?error=${opened.code}`);
+  const user = opened.user;
+  try {
+    await recordLoginPresence(user.id);
+  } catch (error) {
+    console.error("magic login presence", error);
+  }
+  try {
+    const { cancelDeletionOnLogin } = await import("@/modules/admin-profiles/accountDeletion");
+    const { getConnection } = await import("@/lib/db/mysql");
+    await cancelDeletionOnLogin(user.id, { getConnection });
+  } catch (error) {
+    console.error("magic login: cancel scheduled deletion failed", error);
+  }
+  await setSessionCookie(user);
+  if (user.role === "student") {
+    try {
+      await applySignupAttribution(user.id);
+    } catch (error) {
+      console.error("magic login attribution", error);
+    }
+  }
+  try {
+    await rememberGuestDiagnostic(user.id);
+  } catch (error) {
+    console.error("magic login diagnostic", error);
+  }
+  const nextPath = safeInternalPath(formData.get("next"));
+  redirect(user.role === "parent" ? parentAfterLoginPath(nextPath) : nextPath);
 }
 
 export async function logoutAction(): Promise<void> {
@@ -438,30 +498,49 @@ export type VerifyEmailActionState =
   | { status: "ok" }
   | { status: "error"; code: "invalid" | "expired" | "used" | "generic" };
 
+type VerifyEmailDeps = {
+  consumeAuthToken?: typeof consumeAuthToken;
+  findUserById?: typeof findUserById;
+  markEmailVerified?: typeof markEmailVerified;
+  recordLoginPresence?: typeof recordLoginPresence;
+  setSessionCookie?: typeof setSessionCookie;
+  attachGuestDiagnostic?: typeof attachGuestDiagnostic;
+};
+
 /** Call from the client (or a Route Handler). Cookie writes fail in RSC render. */
 export async function verifyEmailAction(
   token: string,
+  deps: VerifyEmailDeps = {},
 ): Promise<VerifyEmailActionState> {
+  const consume = deps.consumeAuthToken ?? consumeAuthToken;
+  const findUser = deps.findUserById ?? findUserById;
+  const markVerified = deps.markEmailVerified ?? markEmailVerified;
+  const recordPresence = deps.recordLoginPresence ?? recordLoginPresence;
+  const openSession = deps.setSessionCookie ?? setSessionCookie;
   try {
-    const consumed = await consumeAuthToken(token, "email_verify");
+    const consumed = await consume(token, "email_verify");
     if (!consumed.ok) {
       // Strict Mode / email prefetch can consume the token twice in one click.
       // If the account is already verified, treat a reused link as success.
       if (consumed.code === "used" && consumed.userId) {
-        const user = await findUserById(consumed.userId);
+        const user = await findUser(consumed.userId);
         if (user?.emailVerified && !user.isBanned) {
-          await recordLoginPresence(user.id);
-          await setSessionCookie(user);
+          await recordPresence(user.id);
+          await openSession(user);
+          await rememberGuestDiagnostic(user.id, deps.attachGuestDiagnostic);
           return { status: "ok" };
         }
       }
       return { status: "error", code: consumed.code };
     }
-    await markEmailVerified(consumed.userId);
-    const user = await findUserById(consumed.userId);
+    await markVerified(consumed.userId);
+    const user = await findUser(consumed.userId);
     if (user && !user.isBanned) {
-      await recordLoginPresence(user.id);
-      await setSessionCookie(user);
+      await recordPresence(user.id);
+      await openSession(user);
+    }
+    if (user) {
+      await rememberGuestDiagnostic(user.id, deps.attachGuestDiagnostic);
     }
     return { status: "ok" };
   } catch (error) {

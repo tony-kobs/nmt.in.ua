@@ -63,6 +63,11 @@ export type AuthUser = {
    * can sign in; an unverified address is a banner, not a lock.
    */
   emailVerifyRequired?: boolean;
+  /**
+   * Telegram quick-join created this row without a password the person knows.
+   * Password login stays closed until they add an email and a password.
+   */
+  passwordUnset?: boolean;
 };
 
 export type SessionPayload = {

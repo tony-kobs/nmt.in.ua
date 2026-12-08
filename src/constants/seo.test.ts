@@ -283,6 +283,8 @@ test("private routes are noindex even when the caller forgets the flag", () => {
     "/diagnostic",
     "/nmt/temy",
     "/interns/BUT39",
+    "/rules",
+    "/privacy",
   ]);
   assert.equal(isNoIndexPath("/welcome"), false);
   for (const path of sitemapStaticPaths()) {
