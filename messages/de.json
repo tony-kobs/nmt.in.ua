@@ -2758,6 +2758,7 @@
     "matchPick": "Wählen",
     "submitAnswer": "Antworten",
     "pasteBlocked": "Einfügen ist im Simulator aus. Geben Sie die Antwort ein.",
+    "openFormatHint": "Nur eine Zahl: Ziffern, ein Komma oder Punkt, Minus am Anfang. Zum Beispiel: 12, -3,5 oder 0.25.",
     "errors": {
       "unfinished": "Bearbeiten Sie alle Aufgaben, bevor Sie den Test beenden.",
       "invalidInput": "Ungültige Daten.",
