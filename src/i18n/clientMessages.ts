@@ -45,6 +45,7 @@ export const CORE_CLIENT_NAMESPACES = [
   "TeacherStudentResults",
   "TeacherStudentSessions",
   "AdminContent",
+  "RateLimit",
   "AdminProfiles",
   "PromoAdmin",
   "TextbookEditor",

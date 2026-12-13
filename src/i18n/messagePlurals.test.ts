@@ -76,6 +76,44 @@ test("other ukrainian count nouns agree with the number", () => {
   assert.match(t("FeedbackAdmin.pageStatus", { page: 1, totalPages: 1, total: 2 }), /2 відгуки$/);
 });
 
+test("rate-limit seconds agree in ukrainian, english, and german", () => {
+  const ukT = translate("uk", uk);
+  const enT = translate("en", enMessages);
+  const deT = translate("de", deMessages);
+  assert.equal(
+    ukT("RateLimit.tooMany", { seconds: 1 }),
+    "Забагато дій поспіль. Зачекай 1 секунду і спробуй ще раз.",
+  );
+  assert.equal(
+    ukT("RateLimit.tooMany", { seconds: 21 }),
+    "Забагато дій поспіль. Зачекай 21 секунду і спробуй ще раз.",
+  );
+  assert.equal(
+    ukT("RateLimit.tooMany", { seconds: 3 }),
+    "Забагато дій поспіль. Зачекай 3 секунди і спробуй ще раз.",
+  );
+  assert.equal(
+    ukT("RateLimit.tooMany", { seconds: 11 }),
+    "Забагато дій поспіль. Зачекай 11 секунд і спробуй ще раз.",
+  );
+  assert.equal(
+    enT("RateLimit.tooMany", { seconds: 1 }),
+    "Too many actions in a row. Wait 1 second and try again.",
+  );
+  assert.equal(
+    enT("RateLimit.tooMany", { seconds: 12 }),
+    "Too many actions in a row. Wait 12 seconds and try again.",
+  );
+  assert.equal(
+    deT("RateLimit.tooMany", { seconds: 1 }),
+    "Zu viele Aktionen hintereinander. Warte 1 Sekunde und versuche es noch einmal.",
+  );
+  assert.equal(
+    deT("RateLimit.tooMany", { seconds: 5 }),
+    "Zu viele Aktionen hintereinander. Warte 5 Sekunden und versuche es noch einmal.",
+  );
+});
+
 test("english and german day and point counts agree", () => {
   const enT = translate("en", enMessages);
   assert.match(enT("Marathon.landingLead", { days: 1 }), /^1 free day of math/);

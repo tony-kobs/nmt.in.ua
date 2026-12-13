@@ -1,4 +1,7 @@
 {
+  "RateLimit": {
+    "tooMany": "Zu viele Aktionen hintereinander. Warte {seconds, plural, one {# Sekunde} other {# Sekunden}} und versuche es noch einmal."
+  },
   "ParentInvites": {
     "title": "Eltern einladen",
     "studentLead": "Erstelle einen einmaligen Link, damit deine Eltern sich registrieren und deinen Lernfortschritt sehen können.",
@@ -2829,6 +2832,12 @@
     "deleteSelectedConfirmInUse": "Einige der ausgewählten Aufgaben ({count}) wurden bereits in Sitzungen verwendet. Aus der Aufgabenbank und aus diesen Sitzungen löschen? Die Ergebnisse werden neu berechnet.",
     "deleting": "Löschen…",
     "deletedMany": "Gelöschte Aufgaben: {count}.",
+    "difficultyManyApply": "Schwierigkeit ändern",
+    "difficultyManyPending": "Speichern…",
+    "difficultyMany": "Schwierigkeit geändert für {count, plural, one {# Aufgabe} other {# Aufgaben}}.",
+    "bulkDifficultyAria": "Neue Schwierigkeit für die ausgewählten Aufgaben",
+    "publishSelected": "Auswahl veröffentlichen ({count})",
+    "publishedMany": "Veröffentlichte Aufgaben: {count}.",
     "createTitle": "Neue Aufgabe",
     "createLead": "Aufgabe, Antwortoptionen eintragen und speichern — die Aufgabe erscheint in der Themenbank.",
     "editTitle": "Aufgabe bearbeiten",
