@@ -16,11 +16,14 @@ import {
 } from "@/modules/admin-content/types";
 import { suggestParamCode, uniqueParamCode } from "@/modules/admin-content/validate";
 import clsx from "clsx";
+import {
+  runServerAction,
+  useGuardedFormAction,
+  useRateLimitToast,
+} from "@/components/ui/RateLimitToast/RateLimitToast";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import {
   useActionState,
-  useEffect,
   useMemo,
   useState,
   useTransition,
@@ -84,7 +87,8 @@ export function ThemeParamsPanel({
   params: ThemeParam[];
 }) {
   const t = useTranslations("AdminContent");
-  const router = useRouter();
+  const { notify, toast } = useRateLimitToast();
+  const guardedDelete = useGuardedFormAction(deleteThemeParamAction, notify);
   const taken = useMemo(() => new Set(params.map((param) => param.code)), [params]);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -101,15 +105,10 @@ export function ThemeParamsPanel({
   const [updatePending, startUpdate] = useTransition();
 
   const [deleteState, deleteAction, deletePending] = useActionState(
-    deleteThemeParamAction,
+    guardedDelete,
     IDLE,
   );
   const busy = createPending || updatePending || deletePending || movePending;
-
-  useEffect(() => {
-    if (deleteState.status !== "success") return;
-    router.refresh();
-  }, [deleteState, router]);
 
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -117,9 +116,13 @@ export function ThemeParamsPanel({
     setCreateError(null);
     setCreated(false);
     startCreate(async () => {
-      const result = await createThemeParamAction(IDLE, data);
-      if (result.status === "error") {
-        setCreateError(result.code);
+      const outcome = await runServerAction(
+        () => createThemeParamAction(IDLE, data),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "error") {
+        setCreateError(outcome.value.code);
         return;
       }
       setName("");
@@ -127,7 +130,6 @@ export function ThemeParamsPanel({
       setCodeTouched(false);
       setValueType("bool");
       setCreated(true);
-      router.refresh();
     });
   }
 
@@ -137,14 +139,17 @@ export function ThemeParamsPanel({
     setUpdateError(null);
     setUpdated(false);
     startUpdate(async () => {
-      const result = await updateThemeParamAction(IDLE, data);
-      if (result.status === "error") {
-        setUpdateError(result.code);
+      const outcome = await runServerAction(
+        () => updateThemeParamAction(IDLE, data),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "error") {
+        setUpdateError(outcome.value.code);
         return;
       }
       setEditingId(null);
       setUpdated(true);
-      router.refresh();
     });
   }
 
@@ -173,12 +178,14 @@ export function ThemeParamsPanel({
   function move(paramId: number, direction: "up" | "down") {
     setMoveError(null);
     startMove(async () => {
-      const result = await moveThemeParamAction(themeId, paramId, direction);
-      if (result.status === "error") {
-        setMoveError(result.code);
-        return;
+      const outcome = await runServerAction(
+        () => moveThemeParamAction(themeId, paramId, direction),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "error") {
+        setMoveError(outcome.value.code);
       }
-      router.refresh();
     });
   }
 
@@ -191,6 +198,7 @@ export function ThemeParamsPanel({
 
   return (
     <div className={css.paramsBlock}>
+      {toast}
       <h3 id={`theme-params-${themeId}`} className={css.panelTitle}>
         {t("paramsTitle")}
       </h3>

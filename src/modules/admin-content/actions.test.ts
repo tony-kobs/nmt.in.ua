@@ -7,7 +7,9 @@ import {
   deleteThemeParamAction,
   generateSimilarTasksAction,
   publishQuizTaskAction,
+  publishQuizTasksAction,
   saveQuizTaskAction,
+  updateQuizTasksDifficultyAction,
   updateThemeDifficultyGuideAction,
 } from "./actions";
 import { GenerateSimilarApiError } from "./generateSimilar";
@@ -385,4 +387,72 @@ test("publishQuizTaskAction publishes one task", async () => {
   });
   assert.equal(published, 10);
   assert.deepEqual(state, { status: "success", taskId: 10 });
+});
+
+test("updateQuizTasksDifficultyAction changes the selection in one call", async () => {
+  const data = new FormData();
+  data.append("taskId", "10");
+  data.append("taskId", "11");
+  data.set("difficulty", "4");
+  let received: { ids: number[]; difficulty: number } | null = null;
+  const state = await updateQuizTasksDifficultyAction({ status: "idle" }, data, {
+    requireUser: async () => admin,
+    updateQuizTasksDifficulty: async (ids, difficulty) => {
+      received = { ids, difficulty };
+      return ids.length;
+    },
+    revalidatePath: () => undefined,
+    invalidateCatalogCache: () => undefined,
+  });
+  assert.deepEqual(received, { ids: [10, 11], difficulty: 4 });
+  assert.deepEqual(state, { status: "success", count: 2 });
+});
+
+test("publishQuizTasksAction publishes the posted drafts and refuses a teacher", async () => {
+  const data = new FormData();
+  data.append("taskId", "10");
+  data.append("taskId", "12");
+  let received: number[] = [];
+  const state = await publishQuizTasksAction({ status: "idle" }, data, {
+    requireUser: async () => admin,
+    publishQuizTasks: async (ids) => {
+      received = ids;
+      return ids.length;
+    },
+    revalidatePath: () => undefined,
+    invalidateCatalogCache: () => undefined,
+  });
+  assert.deepEqual(received, [10, 12]);
+  assert.deepEqual(state, { status: "success", count: 2 });
+
+  const teacher = { ...student, id: 2, role: "teacher" as const };
+  const refused = await publishQuizTasksAction({ status: "idle" }, data, {
+    requireUser: async () => teacher,
+    publishQuizTasks: async () => {
+      throw new Error("should not publish");
+    },
+    revalidatePath: () => undefined,
+    invalidateCatalogCache: () => undefined,
+  });
+  assert.deepEqual(refused, { status: "error", code: "forbidden" });
+});
+
+test("a content action returns rate_limited without writing", async () => {
+  let wrote = false;
+  const state = await updateQuizTasksDifficultyAction(
+    { status: "idle" },
+    form({ taskId: "10", difficulty: "2" }),
+    {
+      requireUser: async () => admin,
+      updateQuizTasksDifficulty: async () => {
+        wrote = true;
+        return 1;
+      },
+      revalidatePath: () => undefined,
+      invalidateCatalogCache: () => undefined,
+      consumeBudget: async () => ({ ok: false, retryAfterSec: 17 }),
+    },
+  );
+  assert.equal(wrote, false);
+  assert.deepEqual(state, { status: "rate_limited", retryAfterSec: 17 });
 });

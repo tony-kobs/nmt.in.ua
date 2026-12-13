@@ -20,6 +20,9 @@ const COPY = {
       lead: "Ми вже дивимось у зошит. Спробуй ще раз — або повернись на головну і зайди з іншого боку.",
       imageAlt: "Аркуш із закресленим рівнянням і чистим рядком нижче",
     },
+    rateLimited: {
+      title: "Забагато дій поспіль",
+    },
     loading: {
       kicker: "Трохи зачекай",
       title: "Дописуємо клітинку",
@@ -44,6 +47,9 @@ const COPY = {
       title: "The formula broke halfway",
       lead: "We are already looking at the notebook. Try again, or go home and come back from another page.",
       imageAlt: "A worksheet with a crossed-out equation and a fresh blank line",
+    },
+    rateLimited: {
+      title: "Too many actions in a row",
     },
     loading: {
       kicker: "Just a moment",
@@ -70,6 +76,9 @@ const COPY = {
       lead: "Wir schauen schon ins Heft. Versuch es noch einmal oder geh zur Startseite.",
       imageAlt: "Arbeitsblatt mit durchgestrichener Gleichung und einer neuen leeren Zeile",
     },
+    rateLimited: {
+      title: "Zu viele Aktionen hintereinander",
+    },
     loading: {
       kicker: "Einen Moment",
       title: "Wir füllen das Kästchen",
@@ -85,6 +94,29 @@ export function isStatusLocale(value: string | undefined): value is StatusLocale
 
 export function statusCopy(locale: string) {
   return COPY[isStatusLocale(locale) ? locale : "uk"];
+}
+
+function ukSeconds(seconds: number): string {
+  const mod10 = seconds % 10;
+  const mod100 = seconds % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${seconds} секунду`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${seconds} секунди`;
+  }
+  return `${seconds} секунд`;
+}
+
+/** Fallback sentence when a 429 still reaches the error boundary. */
+export function rateLimitLead(locale: string, seconds: number): string {
+  const n = Math.max(1, Math.ceil(seconds));
+  const lang = isStatusLocale(locale) ? locale : "uk";
+  if (lang === "en") {
+    return `Wait ${n} ${n === 1 ? "second" : "seconds"} and try again.`;
+  }
+  if (lang === "de") {
+    return `Warte ${n} ${n === 1 ? "Sekunde" : "Sekunden"} und versuche es noch einmal.`;
+  }
+  return `Зачекай ${ukSeconds(n)} і спробуй ще раз.`;
 }
 
 export function readStatusLocaleFromCookie(cookie = ""): StatusLocale {

@@ -13,16 +13,25 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import clsx from "clsx";
 import {
+  runServerAction,
+  useGuardedFormAction,
+  useRateLimitToast,
+} from "@/components/ui/RateLimitToast/RateLimitToast";
+import {
   deleteQuizTaskAction,
   deleteQuizTasksAction,
   generateSimilarTasksAction,
   publishQuizTaskAction,
+  publishQuizTasksAction,
   updateQuizTaskDifficultyAction,
+  updateQuizTasksDifficultyAction,
   updateThemeDifficultyGuideAction,
+  type BulkDifficultyState,
   type DeleteQuizTaskActionState,
   type DeleteQuizTasksActionState,
   type GenerateSimilarState,
   type PublishQuizTaskState,
+  type PublishQuizTasksState,
 } from "@/modules/admin-content/actions";
 import { MIN_DIFFICULTY } from "@/modules/content-import/schema";
 import { GenerateSimilarNotice } from "@/components/admin/GenerateSimilarNotice";
@@ -43,6 +52,8 @@ const DELETE_INITIAL: DeleteQuizTaskActionState = { status: "idle" };
 const DELETE_MANY_INITIAL: DeleteQuizTasksActionState = { status: "idle" };
 const GENERATE_INITIAL: GenerateSimilarState = { status: "idle" };
 const PUBLISH_INITIAL: PublishQuizTaskState = { status: "idle" };
+const DIFFICULTY_MANY_INITIAL: BulkDifficultyState = { status: "idle" };
+const PUBLISH_MANY_INITIAL: PublishQuizTasksState = { status: "idle" };
 
 function formatThemeLabel(index: number, theme: AdminThemeOption): string {
   return `${index + 1}. ${theme.name}`;
@@ -151,7 +162,7 @@ function ThemeDifficultyGuide({
   value: string;
 }) {
   const t = useTranslations("AdminContent");
-  const router = useRouter();
+  const { notify, toast } = useRateLimitToast();
   const [draft, setDraft] = useState(value);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -173,19 +184,23 @@ function ThemeDifficultyGuide({
     setSaved(false);
     setErrorCode(null);
     startTransition(async () => {
-      const result = await updateThemeDifficultyGuideAction(themeId, next);
-      if (result.status === "success") {
+      const outcome = await runServerAction(
+        () => updateThemeDifficultyGuideAction(themeId, next),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "success") {
         setDraft((current) => (current.trim() === next ? next : current));
         setSaved(true);
-        router.refresh();
         return;
       }
-      setErrorCode(result.code);
+      if (outcome.value.status === "error") setErrorCode(outcome.value.code);
     });
   }
 
   return (
     <div className={css.guideField}>
+      {toast}
       <label className={css.themeLabel} htmlFor={`difficulty-guide-${themeId}`}>
         {t("difficultyGuideLabel")}
       </label>
@@ -238,28 +253,45 @@ export function AdminContentEditor({
 }: AdminContentEditorProps) {
   const t = useTranslations("AdminContent");
   const router = useRouter();
+  const { notify, toast } = useRateLimitToast();
   const [themeId, setThemeId] = useState<number | null>(
     initialThemeId ?? themes[0]?.id ?? null,
   );
   const [, startTransition] = useTransition();
+  const guardedDelete = useGuardedFormAction(deleteQuizTaskAction, notify);
+  const guardedBulkDelete = useGuardedFormAction(deleteQuizTasksAction, notify);
+  const guardedGenerate = useGuardedFormAction(generateSimilarTasksAction, notify);
+  const guardedPublish = useGuardedFormAction(publishQuizTaskAction, notify);
+  const guardedDifficultyMany = useGuardedFormAction(
+    updateQuizTasksDifficultyAction,
+    notify,
+  );
+  const guardedPublishMany = useGuardedFormAction(publishQuizTasksAction, notify);
 
   const [deleteState, deleteAction, deletePending] = useActionState(
-    deleteQuizTaskAction,
+    guardedDelete,
     DELETE_INITIAL,
   );
   const [bulkState, bulkAction, bulkPending] = useActionState(
-    deleteQuizTasksAction,
+    guardedBulkDelete,
     DELETE_MANY_INITIAL,
   );
   const [generateState, generateAction, generatePending] = useActionState(
-    generateSimilarTasksAction,
+    guardedGenerate,
     GENERATE_INITIAL,
   );
   const [publishState, publishAction, publishPending] = useActionState(
-    publishQuizTaskAction,
+    guardedPublish,
     PUBLISH_INITIAL,
   );
+  const [difficultyManyState, difficultyManyAction, difficultyManyPending] =
+    useActionState(guardedDifficultyMany, DIFFICULTY_MANY_INITIAL);
+  const [publishManyState, publishManyAction, publishManyPending] = useActionState(
+    guardedPublishMany,
+    PUBLISH_MANY_INITIAL,
+  );
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [bulkDifficulty, setBulkDifficulty] = useState("");
   const [difficultyOverrides, setDifficultyOverrides] = useState<
     Record<number, number>
   >({});
@@ -267,20 +299,13 @@ export function AdminContentEditor({
   const selectAllRef = useRef<HTMLInputElement>(null);
   const difficultyQueue = useRef<Map<number, number>>(new Map());
   const difficultyInflight = useRef<Set<number>>(new Set());
-  const busy = deletePending || bulkPending || generatePending || publishPending;
-
-  useEffect(() => {
-    if (
-      deleteState.status === "success" ||
-      bulkState.status === "success" ||
-      generateState.status === "success" ||
-      publishState.status === "success"
-    ) {
-      startTransition(() => {
-        router.refresh();
-      });
-    }
-  }, [deleteState, bulkState, generateState, publishState, router, startTransition]);
+  const busy =
+    deletePending ||
+    bulkPending ||
+    generatePending ||
+    publishPending ||
+    difficultyManyPending ||
+    publishManyPending;
 
   function onThemeChange(next: number) {
     setThemeId(next);
@@ -296,6 +321,14 @@ export function AdminContentEditor({
   const pageIds = tasks.map((task) => task.id);
   const visibleKey = `${themeId ?? ""}:${page}:${pageIds.join(",")}`;
   const selectedIds = pageIds.filter((id) => selected.has(id));
+  const selectedDraftIds = tasks
+    .filter((task) => selected.has(task.id) && task.status === "draft")
+    .map((task) => task.id);
+  const bulkDifficultyValue = Number(bulkDifficulty);
+  const bulkDifficultyReady =
+    selectedIds.length > 0 &&
+    Number.isInteger(bulkDifficultyValue) &&
+    bulkDifficultyValue >= MIN_DIFFICULTY;
   const allOnPage = pageIds.length > 0 && selectedIds.length === pageIds.length;
   const [selectionScope, setSelectionScope] = useState(visibleKey);
   if (selectionScope !== visibleKey) {
@@ -355,37 +388,45 @@ export function AdminContentEditor({
     difficultyInflight.current.add(taskId);
 
     void (async () => {
-      let failed = false;
       try {
         while (difficultyQueue.current.has(taskId)) {
           const value = difficultyQueue.current.get(taskId);
           difficultyQueue.current.delete(taskId);
           if (value == null) break;
-          const result = await updateQuizTaskDifficultyAction(taskId, value);
-          if (result.status === "error" && !difficultyQueue.current.has(taskId)) {
-            failed = true;
+          const outcome = await runServerAction(
+            () => updateQuizTaskDifficultyAction(taskId, value),
+            notify,
+          );
+          if (!outcome.ok) {
             setDifficultyOverrides((current) => {
               const copy = { ...current };
               delete copy[taskId];
               return copy;
             });
-            setDifficultyError(result.code);
+            break;
+          }
+          if (
+            outcome.value.status === "error" &&
+            !difficultyQueue.current.has(taskId)
+          ) {
+            setDifficultyOverrides((current) => {
+              const copy = { ...current };
+              delete copy[taskId];
+              return copy;
+            });
+            setDifficultyError(outcome.value.code);
             break;
           }
         }
       } finally {
         difficultyInflight.current.delete(taskId);
-        if (!failed) {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
       }
     })();
   }
 
   return (
     <div className={css.layout}>
+      {toast}
       <section className={css.panel} aria-labelledby="admin-theme-title">
         <h2 id="admin-theme-title" className={css.srOnly}>
           {t("themeTitle")}
@@ -526,6 +567,16 @@ export function AdminContentEditor({
             {t("published")}
           </p>
         ) : null}
+        {publishManyState.status === "success" ? (
+          <p className={clsx(css.alert, css.alertSuccess)} role="status">
+            {t("publishedMany", { count: publishManyState.count })}
+          </p>
+        ) : null}
+        {difficultyManyState.status === "success" ? (
+          <p className={clsx(css.alert, css.alertSuccess)} role="status">
+            {t("difficultyMany", { count: difficultyManyState.count })}
+          </p>
+        ) : null}
         {generateState.status === "success" ? (
           <GenerateSimilarNotice
             state={generateState}
@@ -540,6 +591,16 @@ export function AdminContentEditor({
         {publishState.status === "error" ? (
           <p className={clsx(css.alert, css.alertError)} role="alert">
             {t(`errors.${publishState.code}`)}
+          </p>
+        ) : null}
+        {publishManyState.status === "error" ? (
+          <p className={clsx(css.alert, css.alertError)} role="alert">
+            {t(`errors.${publishManyState.code}`)}
+          </p>
+        ) : null}
+        {difficultyManyState.status === "error" ? (
+          <p className={clsx(css.alert, css.alertError)} role="alert">
+            {t(`errors.${difficultyManyState.code}`)}
           </p>
         ) : null}
         {difficultyError ? (
@@ -560,37 +621,83 @@ export function AdminContentEditor({
           </p>
         ) : (
           <>
-            <form
-              className={css.bulkBar}
-              action={bulkAction}
-              onSubmit={(event) => {
-                if (selectedIds.length === 0) {
-                  event.preventDefault();
-                  return;
-                }
-                const anyInUse = tasks.some(
-                  (task) => selected.has(task.id) && task.inUse,
-                );
-                const key = anyInUse
-                  ? "deleteSelectedConfirmInUse"
-                  : "deleteSelectedConfirm";
-                guardConfirmedSubmit(event, t(key, { count: selectedIds.length }));
-              }}
-            >
-              {selectedIds.map((id) => (
-                <input key={id} type="hidden" name="taskId" value={id} />
-              ))}
+            <div className={css.bulkBar}>
               <p className={css.bulkHint}>{t("deleteSelectedHint")}</p>
-              <button
-                type="submit"
-                className={css.bulkDeleteBtn}
-                disabled={selectedIds.length === 0 || busy}
-              >
-                {bulkPending
-                  ? t("deleting")
-                  : t("deleteSelected", { count: selectedIds.length })}
-              </button>
-            </form>
+              <div className={css.bulkActions}>
+                <form className={css.bulkForm} action={difficultyManyAction}>
+                  {selectedIds.map((id) => (
+                    <input key={id} type="hidden" name="taskId" value={id} />
+                  ))}
+                  <label className={css.bulkDifficulty}>
+                    <span className={css.srOnly}>{t("bulkDifficultyAria")}</span>
+                    <input
+                      className={css.countInput}
+                      type="text"
+                      inputMode="numeric"
+                      name="difficulty"
+                      value={bulkDifficulty}
+                      disabled={busy}
+                      aria-label={t("bulkDifficultyAria")}
+                      onChange={(event) =>
+                        setBulkDifficulty(event.target.value.replace(/[^\d]/g, ""))
+                      }
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className={css.publishBtn}
+                    disabled={!bulkDifficultyReady || busy}
+                  >
+                    {difficultyManyPending
+                      ? t("difficultyManyPending")
+                      : t("difficultyManyApply")}
+                  </button>
+                </form>
+                <form action={publishManyAction}>
+                  {selectedDraftIds.map((id) => (
+                    <input key={id} type="hidden" name="taskId" value={id} />
+                  ))}
+                  <button
+                    type="submit"
+                    className={css.publishBtn}
+                    disabled={selectedDraftIds.length === 0 || busy}
+                  >
+                    {publishManyPending
+                      ? t("publishing")
+                      : t("publishSelected", { count: selectedDraftIds.length })}
+                  </button>
+                </form>
+                <form
+                  action={bulkAction}
+                  onSubmit={(event) => {
+                    if (selectedIds.length === 0) {
+                      event.preventDefault();
+                      return;
+                    }
+                    const anyInUse = tasks.some(
+                      (task) => selected.has(task.id) && task.inUse,
+                    );
+                    const key = anyInUse
+                      ? "deleteSelectedConfirmInUse"
+                      : "deleteSelectedConfirm";
+                    guardConfirmedSubmit(event, t(key, { count: selectedIds.length }));
+                  }}
+                >
+                  {selectedIds.map((id) => (
+                    <input key={id} type="hidden" name="taskId" value={id} />
+                  ))}
+                  <button
+                    type="submit"
+                    className={css.bulkDeleteBtn}
+                    disabled={selectedIds.length === 0 || busy}
+                  >
+                    {bulkPending
+                      ? t("deleting")
+                      : t("deleteSelected", { count: selectedIds.length })}
+                  </button>
+                </form>
+              </div>
+            </div>
             <div className={css.tableWrap}>
               <table className={css.table}>
                 <thead>

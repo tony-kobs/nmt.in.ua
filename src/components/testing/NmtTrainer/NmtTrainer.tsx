@@ -18,14 +18,22 @@ import type { SessionMistakeItem } from "@/modules/testing/getSessionMistakeRevi
 import type { RecommendedAction } from "@/modules/recommendations";
 import { TopicTrainerSummary } from "@/components/testing/TopicTrainerSummary";
 import { MathText } from "@/components/ui/MathText";
+import { askConfirm, dismissConfirm } from "@/components/ui/ConfirmDialog/ConfirmDialog";
 import { NmtMatchTask } from "@/components/testing/NmtMatchTask/NmtMatchTask";
 import { TestTaskCard, optionLetter, taskKicker } from "@/components/testing/TestTaskCard";
 import cardCss from "@/components/testing/TestTaskCard/TestTaskCard.module.css";
 import { useCountdownTimer } from "@/components/testing/TopicTrainer/useCountdownTimer";
 import { NMT_DURATION_SEC } from "@/modules/testing/sessionElapsed";
+import { cleanNumericDraft, isCompleteNumber } from "@/modules/testing/openAnswerFormat";
 
 import styles from "./NmtTrainer.module.css";
-import { buildMatchAnswer, clampTaskIndex, formatNmtClock, matchLetterAt } from "./nmtSession";
+import {
+  buildMatchAnswer,
+  clampTaskIndex,
+  finishConfirmMessage,
+  formatNmtClock,
+  matchLetterAt,
+} from "./nmtSession";
 
 type NmtTrainerProps = {
   sessionId: number;
@@ -103,6 +111,8 @@ export function NmtTrainer({
   const finishingRef = useRef(false);
   const [pendingMappingId, setPendingMappingId] = useState<number | null>(null);
   const [pasteBlocked, setPasteBlocked] = useState(false);
+  // Which open task the format hint belongs to, so it does not follow the student to the next task.
+  const [formatHintFor, setFormatHintFor] = useState<number | null>(null);
   const rejectExamPaste = (event: { preventDefault: () => void }) => {
     event.preventDefault();
     setPasteBlocked(true);
@@ -111,6 +121,7 @@ export function NmtTrainer({
   const currentTask = tasks[currentIndex];
   const answeredCount = Object.keys(answered).length;
   const kind = currentTask?.taskKind ?? "mcq";
+  const formatRejected = currentTask != null && formatHintFor === currentTask.mappingId;
   const openDraft = currentTask
     ? (openDraftByMapping[currentTask.mappingId] ?? "")
     : "";
@@ -121,6 +132,8 @@ export function NmtTrainer({
   const finish = useCallback(
     async (options: { timedOut?: boolean } = {}) => {
       if (isFinishing || summary || finishingRef.current) return;
+      // Time is up: a "finish the test?" question still on screen no longer applies.
+      if (options.timedOut) dismissConfirm();
       finishingRef.current = true;
       setIsFinishing(true);
       setError(null);
@@ -147,6 +160,15 @@ export function NmtTrainer({
     },
     [isFinishing, summary, sessionId, locale],
   );
+
+  async function confirmFinish() {
+    const ok = await askConfirm(finishConfirmMessage(t, answeredCount, tasks.length), {
+      title: t("finishConfirmTitle"),
+      confirm: t("finishTest"),
+      cancel: t("continueTest"),
+    });
+    if (ok) void finish();
+  }
 
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -252,7 +274,7 @@ export function NmtTrainer({
           <button
             type="button"
             className={styles.finishButton}
-            onClick={() => void finish()}
+            onClick={() => void confirmFinish()}
             disabled={isFinishing}
           >
             {isFinishing ? t("finishing") : t("finishTest")}
@@ -345,7 +367,10 @@ export function NmtTrainer({
             className={styles.openForm}
             onSubmit={(event) => {
               event.preventDefault();
-              if (!openDraft.trim()) return;
+              if (!isCompleteNumber(openDraft)) {
+                if (currentTask) setFormatHintFor(currentTask.mappingId);
+                return;
+              }
               void submitAnswer({
                 answerText: openDraft.trim(),
                 storeAs: openDraft.trim(),
@@ -362,7 +387,8 @@ export function NmtTrainer({
               onChange={(event) => {
                 if (!currentTask) return;
                 setPasteBlocked(false);
-                const value = event.target.value;
+                const { text: value, rejected } = cleanNumericDraft(event.target.value);
+                setFormatHintFor(rejected ? currentTask.mappingId : null);
                 setOpenDraftByMapping((prev) => ({
                   ...prev,
                   [currentTask.mappingId]: value,
@@ -380,7 +406,14 @@ export function NmtTrainer({
               disabled={locked}
               inputMode="decimal"
               autoComplete="off"
+              aria-invalid={formatRejected || undefined}
+              aria-describedby={formatRejected ? "nmt-open-format" : undefined}
             />
+            {formatRejected ? (
+              <p id="nmt-open-format" className={styles.pasteHint} role="status">
+                {t("openFormatHint")}
+              </p>
+            ) : null}
             {pasteBlocked ? (
               <p className={styles.pasteHint} role="status">
                 {t("pasteBlocked")}
@@ -389,7 +422,7 @@ export function NmtTrainer({
             <button
               type="submit"
               className={styles.openSubmit}
-              disabled={locked || !openDraft.trim()}
+              disabled={locked || !isCompleteNumber(openDraft)}
             >
               {t("submitAnswer")}
             </button>

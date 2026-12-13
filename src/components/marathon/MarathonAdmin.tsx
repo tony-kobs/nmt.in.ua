@@ -29,6 +29,7 @@ import type {
 } from "@/modules/marathons/daily/store";
 import type { FunnelReport } from "@/modules/marathons/daily/funnel";
 import type { BankTheme } from "@/modules/marathons/daily/taskBank";
+import { GuardedForm } from "@/components/ui/RateLimitToast/RateLimitToast";
 import { MathText } from "@/components/ui/MathText";
 import { MessageTimeline } from "./admin/MessageTimeline";
 import { MarathonBoard } from "./MarathonBoard";
@@ -739,7 +740,7 @@ export async function MarathonAdminEditor({
                       </ol>
                     ) : null}
                     <div className={css.actions}>
-                      <form action={moveDayTaskAction}>
+                      <GuardedForm action={moveDayTaskAction}>
                         <input type="hidden" name="marathonId" value={marathon.id} />
                         <input type="hidden" name="dayId" value={day.id} />
                         <input type="hidden" name="taskId" value={task.id} />
@@ -747,8 +748,8 @@ export async function MarathonAdminEditor({
                         <SubmitButton className={css.buttonQuiet} pendingLabel={t("working")}>
                           {t("bankUp")}
                         </SubmitButton>
-                      </form>
-                      <form action={moveDayTaskAction}>
+                      </GuardedForm>
+                      <GuardedForm action={moveDayTaskAction}>
                         <input type="hidden" name="marathonId" value={marathon.id} />
                         <input type="hidden" name="dayId" value={day.id} />
                         <input type="hidden" name="taskId" value={task.id} />
@@ -756,23 +757,23 @@ export async function MarathonAdminEditor({
                         <SubmitButton className={css.buttonQuiet} pendingLabel={t("working")}>
                           {t("bankDown")}
                         </SubmitButton>
-                      </form>
+                      </GuardedForm>
                       {day.submissions > 0 ? null : (
-                        <form action={deleteTaskAction}>
+                        <GuardedForm action={deleteTaskAction}>
                           <input type="hidden" name="marathonId" value={marathon.id} />
                           <input type="hidden" name="dayId" value={day.id} />
                           <input type="hidden" name="taskId" value={task.id} />
                           <SubmitButton className={css.buttonQuiet} pendingLabel={t("deleting")}>
                             {t("delete")}
                           </SubmitButton>
-                        </form>
+                        </GuardedForm>
                       )}
                     </div>
                     {day.submissions > 0 ? null : (
                       <details className={css.manualTask}>
                         <summary className={css.manualSummary}>{t("bankEdit")}</summary>
                         <p className={css.meta}>{t("bankCopyNote")}</p>
-                        <form action={saveDayTaskEditAction} className={css.stack}>
+                        <GuardedForm action={saveDayTaskEditAction} className={css.stack}>
                           <input type="hidden" name="marathonId" value={marathon.id} />
                           <input type="hidden" name="dayId" value={day.id} />
                           <input type="hidden" name="taskId" value={task.id} />
@@ -797,7 +798,7 @@ export async function MarathonAdminEditor({
                           <SubmitButton className={css.button} pendingLabel={t("saving")}>
                             {t("save")}
                           </SubmitButton>
-                        </form>
+                        </GuardedForm>
                       </details>
                     )}
                   </li>

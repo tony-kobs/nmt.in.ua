@@ -58,7 +58,7 @@ Cursor і інші моделі дозволені. Перед здачею ти
 | --- | --- |
 | `src/app/(home)/page.tsx` | `/`: гість, учень, викладач, адмін, розробник |
 | `src/app/_home/CabinetHome.tsx` | Кабінет на `/` за роллю |
-| `src/proxy.ts` | Ліміт запитів, auth-guard, ролі admin / teacher |
+| `src/proxy.ts` | Ліміт запитів для API, форм входу і запасного стелі дій. Сторінки і RSC не блокуються. Auth-guard, ролі admin / teacher |
 | `src/constants/publicRoutes.ts` | Шляхи без сесії |
 | `src/app/(app)/session/[id]/` | Тренажер однієї сесії |
 | `src/app/(app)/(cabinet)/` | Сторінки кабінету |

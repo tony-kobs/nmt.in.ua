@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  consumeContentAction,
+  type ContentActor,
+} from "@/lib/actionBudget";
 import { invalidateCatalogCache } from "@/lib/cache/catalogCache";
+import type { RateLimited } from "@/lib/rateLimit";
 import { requireUser } from "@/modules/auth/getCurrentUser";
 import { canImportContent } from "@/modules/auth/types";
 import {
@@ -11,8 +16,10 @@ import {
   getQuizTaskById,
   insertGeneratedDrafts,
   publishQuizTask,
+  publishQuizTasks,
   updateQuizTask,
   updateQuizTaskDifficulty,
+  updateQuizTasksDifficulty,
   updateThemeDifficultyGuide,
 } from "./store";
 import {
@@ -58,7 +65,8 @@ import {
 export type SaveQuizTaskActionState =
   | { status: "idle" }
   | { status: "success"; task: AdminQuizTask; mode: "create" | "update" }
-  | { status: "error"; code: SaveQuizTaskErrorCode };
+  | { status: "error"; code: SaveQuizTaskErrorCode }
+  | RateLimited;
 
 export type SaveQuizTaskErrorCode =
   | "invalid_input"
@@ -70,16 +78,31 @@ export type SaveQuizTaskErrorCode =
 export type DeleteQuizTaskActionState =
   | { status: "idle" }
   | { status: "success"; taskId: number }
-  | { status: "error"; code: DeleteQuizTaskErrorCode };
+  | { status: "error"; code: DeleteQuizTaskErrorCode }
+  | RateLimited;
 
 export type DeleteQuizTasksActionState =
   | { status: "idle" }
   | { status: "success"; count: number }
-  | { status: "error"; code: DeleteQuizTaskErrorCode };
+  | { status: "error"; code: DeleteQuizTaskErrorCode }
+  | RateLimited;
 
 export type UpdateDifficultyResult =
   | { status: "success" }
-  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" };
+  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" }
+  | RateLimited;
+
+export type BulkDifficultyState =
+  | { status: "idle" }
+  | { status: "success"; count: number }
+  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" }
+  | RateLimited;
+
+export type PublishQuizTasksState =
+  | { status: "idle" }
+  | { status: "success"; count: number }
+  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" }
+  | RateLimited;
 
 export type DeleteQuizTaskErrorCode =
   | "invalid_input"
@@ -91,7 +114,8 @@ export type DeleteQuizTaskErrorCode =
 export type LoadQuizTaskActionState =
   | { status: "idle" }
   | { status: "success"; task: AdminQuizTask }
-  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" };
+  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" }
+  | RateLimited;
 
 export type GenerateSimilarState =
   | { status: "idle" }
@@ -99,12 +123,14 @@ export type GenerateSimilarState =
   | {
       status: "error";
       code: "invalid_input" | "not_found" | "forbidden" | "llm" | "llm_api" | "generic";
-    };
+    }
+  | RateLimited;
 
 export type PublishQuizTaskState =
   | { status: "idle" }
   | { status: "success"; taskId: number }
-  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" };
+  | { status: "error"; code: "invalid_input" | "not_found" | "forbidden" | "generic" }
+  | RateLimited;
 
 function readFormFields(formData: FormData): Record<string, unknown> {
   return {
@@ -121,6 +147,27 @@ function readFormFields(formData: FormData): Record<string, unknown> {
     taskId: formData.get("taskId"),
     count: formData.get("count"),
   };
+}
+
+type BudgetFn = (
+  user: ContentActor,
+  action: string,
+) => Promise<{ ok: true } | { ok: false; retryAfterSec: number }>;
+
+async function contentGate(
+  deps: { consumeBudget?: BudgetFn },
+  user: { id: number; role: string; realRole?: string },
+  action: string,
+): Promise<RateLimited | null> {
+  if (!deps.consumeBudget) return null;
+  const verdict = await deps.consumeBudget(
+    { id: user.id, role: user.role, realRole: user.realRole },
+    action,
+  );
+  if (!verdict.ok) {
+    return { status: "rate_limited", retryAfterSec: verdict.retryAfterSec };
+  }
+  return null;
 }
 
 function mapSaveError(error: AdminContentError): SaveQuizTaskErrorCode {
@@ -157,6 +204,7 @@ function bustCaches(deps: BustCaches) {
   deps.revalidatePath("/");
   deps.revalidatePath("/problems");
   deps.revalidatePath("/tasks");
+  deps.revalidatePath("/tasks", "layout");
   deps.revalidatePath("/topic");
   deps.revalidatePath("/assign");
 }
@@ -167,6 +215,7 @@ type SaveDeps = {
   updateQuizTask: typeof updateQuizTask;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type DifficultyDeps = {
@@ -174,6 +223,7 @@ type DifficultyDeps = {
   updateQuizTaskDifficulty: typeof updateQuizTaskDifficulty;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type GuideDeps = {
@@ -181,6 +231,7 @@ type GuideDeps = {
   updateThemeDifficultyGuide: typeof updateThemeDifficultyGuide;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type DeleteDeps = {
@@ -188,6 +239,7 @@ type DeleteDeps = {
   deleteQuizTask: typeof deleteQuizTask;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type DeleteManyDeps = {
@@ -195,11 +247,13 @@ type DeleteManyDeps = {
   deleteQuizTasks: typeof deleteQuizTasks;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type LoadDeps = {
   requireUser: typeof requireUser;
   getQuizTaskById: typeof getQuizTaskById;
+  consumeBudget?: BudgetFn;
 };
 
 export async function saveQuizTaskAction(
@@ -211,12 +265,15 @@ export async function saveQuizTaskAction(
     updateQuizTask,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<SaveQuizTaskActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "saveQuizTask");
+  if (limited) return limited;
 
   try {
     const fields = readFormFields(formData);
@@ -256,12 +313,15 @@ export async function updateQuizTaskDifficultyAction(
     updateQuizTaskDifficulty,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<UpdateDifficultyResult> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "updateQuizTaskDifficulty");
+  if (limited) return limited;
 
   try {
     await deps.updateQuizTaskDifficulty(taskId, difficulty);
@@ -288,12 +348,15 @@ export async function updateThemeDifficultyGuideAction(
     updateThemeDifficultyGuide,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<UpdateDifficultyResult> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "updateThemeDifficultyGuide");
+  if (limited) return limited;
 
   try {
     await deps.updateThemeDifficultyGuide(themeId, guide);
@@ -320,12 +383,15 @@ export async function deleteQuizTaskAction(
     deleteQuizTask,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<DeleteQuizTaskActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "deleteQuizTask");
+  if (limited) return limited;
 
   try {
     const taskId = parseTaskId(formData.get("taskId"));
@@ -349,12 +415,15 @@ export async function deleteQuizTasksAction(
     deleteQuizTasks,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<DeleteQuizTasksActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "deleteQuizTasks");
+  if (limited) return limited;
 
   try {
     const taskIds = parseTaskIds(
@@ -380,12 +449,15 @@ export async function loadQuizTaskAction(
   deps: LoadDeps = {
     requireUser,
     getQuizTaskById,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<LoadQuizTaskActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "loadQuizTask");
+  if (limited) return limited;
 
   try {
     const taskId = parseTaskId(formData.get("taskId"));
@@ -409,7 +481,8 @@ export async function loadQuizTaskAction(
 export type ThemeParamActionState =
   | { status: "idle" }
   | { status: "success" }
-  | { status: "error"; code: ThemeParamActionCode };
+  | { status: "error"; code: ThemeParamActionCode }
+  | RateLimited;
 
 export type ThemeParamActionCode =
   | "invalid_input"
@@ -451,6 +524,7 @@ type CreateParamDeps = {
   createThemeParam: typeof createThemeParam;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type UpdateParamDeps = {
@@ -458,6 +532,7 @@ type UpdateParamDeps = {
   updateThemeParam: typeof updateThemeParam;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type DeleteParamDeps = {
@@ -465,6 +540,7 @@ type DeleteParamDeps = {
   deleteThemeParam: typeof deleteThemeParam;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type MoveParamDeps = {
@@ -472,6 +548,7 @@ type MoveParamDeps = {
   moveThemeParam: typeof moveThemeParam;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 export async function createThemeParamAction(
@@ -482,12 +559,15 @@ export async function createThemeParamAction(
     createThemeParam,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeParamActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "createThemeParam");
+  if (limited) return limited;
 
   try {
     await deps.createThemeParam(parseThemeParamInput(readParamForm(formData)));
@@ -510,12 +590,15 @@ export async function updateThemeParamAction(
     updateThemeParam,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeParamActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "updateThemeParam");
+  if (limited) return limited;
 
   try {
     await deps.updateThemeParam(parseThemeParamUpdate(readParamForm(formData)));
@@ -538,12 +621,15 @@ export async function deleteThemeParamAction(
     deleteThemeParam,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeParamActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "deleteThemeParam");
+  if (limited) return limited;
 
   try {
     const themeId = parseThemeId(formData.get("themeId"));
@@ -569,12 +655,15 @@ export async function moveThemeParamAction(
     moveThemeParam,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeParamActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "moveThemeParam");
+  if (limited) return limited;
 
   try {
     await deps.moveThemeParam(parseThemeId(themeId), parseTaskId(paramId), direction);
@@ -596,6 +685,7 @@ type CreateLevelDeps = {
   createThemeLevel: typeof createThemeLevel;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type UpdateLevelDeps = {
@@ -603,6 +693,7 @@ type UpdateLevelDeps = {
   updateThemeLevel: typeof updateThemeLevel;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type DeleteLevelDeps = {
@@ -610,6 +701,7 @@ type DeleteLevelDeps = {
   deleteThemeLevel: typeof deleteThemeLevel;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type MoveLevelDeps = {
@@ -617,6 +709,7 @@ type MoveLevelDeps = {
   moveThemeLevel: typeof moveThemeLevel;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 export async function createThemeLevelAction(
@@ -627,12 +720,15 @@ export async function createThemeLevelAction(
     createThemeLevel,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeLevelActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "createThemeLevel");
+  if (limited) return limited;
   try {
     await deps.createThemeLevel(parseThemeLevelForm(formData));
     bustCaches(deps);
@@ -654,12 +750,15 @@ export async function updateThemeLevelAction(
     updateThemeLevel,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeLevelActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "updateThemeLevel");
+  if (limited) return limited;
   try {
     await deps.updateThemeLevel(parseThemeLevelUpdate(formData));
     bustCaches(deps);
@@ -681,12 +780,15 @@ export async function deleteThemeLevelAction(
     deleteThemeLevel,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeLevelActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "deleteThemeLevel");
+  if (limited) return limited;
   try {
     await deps.deleteThemeLevel(
       parseThemeId(formData.get("themeId")),
@@ -712,12 +814,15 @@ export async function moveThemeLevelAction(
     moveThemeLevel,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<ThemeLevelActionState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "moveThemeLevel");
+  if (limited) return limited;
   try {
     await deps.moveThemeLevel(parseThemeId(themeId), parseTaskId(levelId), direction);
     bustCaches(deps);
@@ -740,6 +845,7 @@ type GenerateDeps = {
   complete: LlmComplete;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 type PublishDeps = {
@@ -747,6 +853,7 @@ type PublishDeps = {
   publishQuizTask: typeof publishQuizTask;
   revalidatePath: typeof revalidatePath;
   invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
 };
 
 function defaultComplete(): LlmComplete {
@@ -769,12 +876,15 @@ export async function generateSimilarTasksAction(
     complete: defaultComplete(),
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<GenerateSimilarState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "generateSimilarTasks");
+  if (limited) return limited;
   if (!deps.llmReady()) {
     return { status: "error", code: "llm" };
   }
@@ -843,12 +953,15 @@ export async function publishQuizTaskAction(
     publishQuizTask,
     revalidatePath,
     invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
   },
 ): Promise<PublishQuizTaskState> {
   const user = await deps.requireUser();
   if (!canImportContent(user.role)) {
     return { status: "error", code: "forbidden" };
   }
+  const limited = await contentGate(deps, user, "publishQuizTask");
+  if (limited) return limited;
   try {
     const taskId = parseTaskId(formData.get("taskId"));
     await deps.publishQuizTask(taskId);
@@ -860,6 +973,98 @@ export async function publishQuizTaskAction(
       return { status: "error", code: code === "in_use" ? "generic" : code };
     }
     console.error("publishQuizTaskAction failed", error);
+    return { status: "error", code: "generic" };
+  }
+}
+
+type BulkDifficultyDeps = {
+  requireUser: typeof requireUser;
+  updateQuizTasksDifficulty: typeof updateQuizTasksDifficulty;
+  revalidatePath: typeof revalidatePath;
+  invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
+};
+
+type PublishManyDeps = {
+  requireUser: typeof requireUser;
+  publishQuizTasks: typeof publishQuizTasks;
+  revalidatePath: typeof revalidatePath;
+  invalidateCatalogCache: typeof invalidateCatalogCache;
+  consumeBudget?: BudgetFn;
+};
+
+function mapBulkWriteError(
+  error: AdminContentError,
+): "invalid_input" | "not_found" | "forbidden" | "generic" {
+  if (
+    error.code === "invalid_input" ||
+    error.code === "not_found" ||
+    error.code === "forbidden"
+  ) {
+    return error.code;
+  }
+  return "generic";
+}
+
+export async function updateQuizTasksDifficultyAction(
+  _prev: BulkDifficultyState,
+  formData: FormData,
+  deps: BulkDifficultyDeps = {
+    requireUser,
+    updateQuizTasksDifficulty,
+    revalidatePath,
+    invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
+  },
+): Promise<BulkDifficultyState> {
+  const user = await deps.requireUser();
+  if (!canImportContent(user.role)) {
+    return { status: "error", code: "forbidden" };
+  }
+  const limited = await contentGate(deps, user, "updateQuizTasksDifficulty");
+  if (limited) return limited;
+  try {
+    const taskIds = parseTaskIds(formData.getAll("taskId"), ADMIN_TASKS_PAGE_SIZE);
+    const difficulty = Number(formData.get("difficulty"));
+    const count = await deps.updateQuizTasksDifficulty(taskIds, difficulty);
+    bustCaches(deps);
+    return { status: "success", count };
+  } catch (error) {
+    if (error instanceof AdminContentError) {
+      return { status: "error", code: mapBulkWriteError(error) };
+    }
+    console.error("updateQuizTasksDifficultyAction failed", error);
+    return { status: "error", code: "generic" };
+  }
+}
+
+export async function publishQuizTasksAction(
+  _prev: PublishQuizTasksState,
+  formData: FormData,
+  deps: PublishManyDeps = {
+    requireUser,
+    publishQuizTasks,
+    revalidatePath,
+    invalidateCatalogCache,
+    consumeBudget: consumeContentAction,
+  },
+): Promise<PublishQuizTasksState> {
+  const user = await deps.requireUser();
+  if (!canImportContent(user.role)) {
+    return { status: "error", code: "forbidden" };
+  }
+  const limited = await contentGate(deps, user, "publishQuizTasks");
+  if (limited) return limited;
+  try {
+    const taskIds = parseTaskIds(formData.getAll("taskId"), ADMIN_TASKS_PAGE_SIZE);
+    const count = await deps.publishQuizTasks(taskIds);
+    bustCaches(deps);
+    return { status: "success", count };
+  } catch (error) {
+    if (error instanceof AdminContentError) {
+      return { status: "error", code: mapBulkWriteError(error) };
+    }
+    console.error("publishQuizTasksAction failed", error);
     return { status: "error", code: "generic" };
   }
 }

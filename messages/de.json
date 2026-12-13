@@ -1,4 +1,7 @@
 {
+  "RateLimit": {
+    "tooMany": "Zu viele Aktionen hintereinander. Warte {seconds, plural, one {# Sekunde} other {# Sekunden}} und versuche es noch einmal."
+  },
   "ParentInvites": {
     "title": "Eltern einladen",
     "studentLead": "Erstelle einen einmaligen Link, damit deine Eltern sich registrieren und deinen Lernfortschritt sehen können.",
@@ -2750,6 +2753,10 @@
     "answered": "Beantwortet: {answered}/{total}",
     "finishing": "Wird beendet…",
     "finishTest": "Test beenden",
+    "finishConfirmTitle": "Test beenden?",
+    "finishConfirmText": "Du hast {answered} von {total} Aufgaben beantwortet.",
+    "finishConfirmUnanswered": "{count, plural, one {# unbeantwortete Aufgabe wird als falsch gewertet.} other {# unbeantwortete Aufgaben werden als falsch gewertet.}}",
+    "continueTest": "Test fortsetzen",
     "back": "Zurück",
     "next": "Weiter",
     "openLabel": "Numerische Antwort",
@@ -2758,6 +2765,7 @@
     "matchPick": "Wählen",
     "submitAnswer": "Antworten",
     "pasteBlocked": "Einfügen ist im Simulator aus. Geben Sie die Antwort ein.",
+    "openFormatHint": "Nur eine Zahl: Ziffern, ein Komma oder Punkt, Minus am Anfang. Zum Beispiel: 12, -3,5 oder 0.25.",
     "errors": {
       "unfinished": "Bearbeiten Sie alle Aufgaben, bevor Sie den Test beenden.",
       "invalidInput": "Ungültige Daten.",
@@ -2824,6 +2832,12 @@
     "deleteSelectedConfirmInUse": "Einige der ausgewählten Aufgaben ({count}) wurden bereits in Sitzungen verwendet. Aus der Aufgabenbank und aus diesen Sitzungen löschen? Die Ergebnisse werden neu berechnet.",
     "deleting": "Löschen…",
     "deletedMany": "Gelöschte Aufgaben: {count}.",
+    "difficultyManyApply": "Schwierigkeit ändern",
+    "difficultyManyPending": "Speichern…",
+    "difficultyMany": "Schwierigkeit geändert für {count, plural, one {# Aufgabe} other {# Aufgaben}}.",
+    "bulkDifficultyAria": "Neue Schwierigkeit für die ausgewählten Aufgaben",
+    "publishSelected": "Auswahl veröffentlichen ({count})",
+    "publishedMany": "Veröffentlichte Aufgaben: {count}.",
     "createTitle": "Neue Aufgabe",
     "createLead": "Aufgabe, Antwortoptionen eintragen und speichern — die Aufgabe erscheint in der Themenbank.",
     "editTitle": "Aufgabe bearbeiten",

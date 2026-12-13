@@ -5,9 +5,13 @@ import { PUBLIC_PAGE_PATHS } from "@/constants/publicRoutes";
 import { contentSecurityPolicy, createRequestNonce } from "@/lib/contentSecurityPolicy";
 import { hasPermission } from "@/modules/auth/permissions";
 import { isMarathonManagePath, isPublicMarathonPath } from "@/modules/marathons/daily/routes";
+import { logRateLimit, budgetKeyType } from "@/lib/rateLimit";
+import { rateLimitHtml, rateLimitJson } from "@/lib/rateLimitResponse";
 import {
+  BUDGET_WINDOW_MS,
   budgetCharges,
   isPublicAsset,
+  isServerActionRequest,
   isUncountedRequest,
   takeCharges,
   type BudgetBucket,
@@ -178,14 +182,41 @@ export async function proxy(request: NextRequest) {
       headers: request.headers,
       ip,
       userId: session?.userId ?? null,
+      role: session?.role ?? null,
     }),
     Date.now(),
   );
 
   if (!verdict.ok) {
-    return seal(new NextResponse("Too Many Requests", {
+    const action = isServerActionRequest(request.method, request.headers);
+    const api = pathname.startsWith("/api/");
+    logRateLimit({
+      keyType: budgetKeyType(verdict.key),
+      userId: session?.userId ?? null,
+      role: session?.role ?? null,
+      path: pathname,
+      action: action ? "server-action" : null,
+      count: verdict.count,
+      limit: verdict.limit,
+      windowMs: BUDGET_WINDOW_MS,
+    });
+    // Document and RSC never reach this branch.
+    // `/api` is JSON. A server-action backstop is the same JSON with
+    // Content-Type exactly `text/plain`: Next copies only that body into the
+    // thrown Error (`server-action-reducer`). `application/json` becomes the
+    // generic "unexpected response" and the wait is lost. Login posts get HTML.
+    const body = api || action
+      ? rateLimitJson(verdict.retryAfterSec)
+      : rateLimitHtml(verdict.retryAfterSec);
+    const contentType = api
+      ? "application/json; charset=utf-8"
+      : action
+        ? "text/plain"
+        : "text/html; charset=utf-8";
+    return seal(new NextResponse(body, {
       status: 429,
       headers: {
+        "Content-Type": contentType,
         "Retry-After": String(verdict.retryAfterSec),
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
@@ -227,7 +258,7 @@ export const config = {
   matcher: [
     /*
      * Apply to all paths except the image optimizer.
-     * Chunks, public files, and router prefetch do not spend the budget.
+     * Chunks, public files, prefetch, document loads, and RSC reads do not spend the budget.
      */
     "/((?!_next/image).*)",
   ],

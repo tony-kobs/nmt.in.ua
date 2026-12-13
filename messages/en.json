@@ -1,4 +1,7 @@
 {
+  "RateLimit": {
+    "tooMany": "Too many actions in a row. Wait {seconds, plural, one {# second} other {# seconds}} and try again."
+  },
   "ParentInvites": {
     "title": "Invite parents",
     "studentLead": "Create a one-time link so your parents can register and view your progress.",
@@ -2750,6 +2753,10 @@
     "answered": "Answered: {answered}/{total}",
     "finishing": "Finishing…",
     "finishTest": "Finish test",
+    "finishConfirmTitle": "Finish the test?",
+    "finishConfirmText": "You have answered {answered} of {total} tasks.",
+    "finishConfirmUnanswered": "{count, plural, one {# unanswered task will count as wrong.} other {# unanswered tasks will count as wrong.}}",
+    "continueTest": "Continue test",
     "back": "Back",
     "next": "Next",
     "openLabel": "Numeric answer",
@@ -2758,6 +2765,7 @@
     "matchPick": "Choose",
     "submitAnswer": "Submit answer",
     "pasteBlocked": "Pasting is off in the simulator. Type the answer.",
+    "openFormatHint": "Numbers only: digits, one comma or dot, a minus at the start. For example: 12, -3,5 or 0.25.",
     "errors": {
       "unfinished": "Complete all tasks before finishing the test.",
       "invalidInput": "Invalid data.",
@@ -2824,6 +2832,12 @@
     "deleteSelectedConfirmInUse": "Some of the selected tasks ({count}) were already used in sessions. Delete them from the bank and from those sessions? Session scores will be recalculated.",
     "deleting": "Deleting…",
     "deletedMany": "Deleted tasks: {count}.",
+    "difficultyManyApply": "Change difficulty",
+    "difficultyManyPending": "Saving…",
+    "difficultyMany": "Difficulty updated for {count, plural, one {# task} other {# tasks}}.",
+    "bulkDifficultyAria": "New difficulty for the selected tasks",
+    "publishSelected": "Publish selected ({count})",
+    "publishedMany": "Published tasks: {count}.",
     "createTitle": "New task",
     "createLead": "Enter the question, answer choices, and save — the task will appear in the topic bank.",
     "editTitle": "Edit task",

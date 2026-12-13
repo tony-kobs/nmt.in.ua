@@ -31,3 +31,19 @@ export function buildMatchAnswer(draft: readonly [string, string, string]): stri
   if (draft.some((value) => !value)) return null;
   return `1${draft[0]};2${draft[1]};3${draft[2]}`;
 }
+
+type Translate = (
+  key: "finishConfirmText" | "finishConfirmUnanswered",
+  values: Record<string, number>,
+) => string;
+
+/**
+ * Text of the "finish the test?" dialog: how many tasks are answered and, if
+ * any are left, that they will count as wrong (the session is finished with
+ * `markUnansweredAsIncorrect`).
+ */
+export function finishConfirmMessage(t: Translate, answered: number, total: number): string {
+  const text = t("finishConfirmText", { answered, total });
+  const left = total - answered;
+  return left > 0 ? `${text} ${t("finishConfirmUnanswered", { count: left })}` : text;
+}
