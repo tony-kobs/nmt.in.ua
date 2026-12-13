@@ -3,6 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { consumeContentAction } from "@/lib/actionBudget";
+import type { RateLimited } from "@/lib/rateLimit";
 import { hasPermission } from "@/modules/auth/permissions";
 import { requireUser } from "@/modules/auth/getCurrentUser";
 import { createUser, CreateUserError } from "@/modules/auth/users";
@@ -531,8 +533,16 @@ export async function addTaskAction(
   redirect(savedPath(id));
 }
 
-export async function deleteTaskAction(formData: FormData): Promise<void> {
-  await requireManager();
+async function contentLimit(user: { id: number; role: string; realRole?: string }, action: string): Promise<RateLimited | null> {
+  const verdict = await consumeContentAction(user, action);
+  if (!verdict.ok) return { status: "rate_limited", retryAfterSec: verdict.retryAfterSec };
+  return null;
+}
+
+export async function deleteTaskAction(formData: FormData): Promise<void | RateLimited> {
+  const user = await requireManager();
+  const limited = await contentLimit(user, "deleteTask");
+  if (limited) return limited;
   const id = readInt(formData.get("marathonId"));
   const dayId = readInt(formData.get("dayId"));
   const taskId = readInt(formData.get("taskId"));
@@ -649,8 +659,10 @@ export async function addDayBankTasksAction(formData: FormData): Promise<void> {
   }
 }
 
-export async function moveDayTaskAction(formData: FormData): Promise<void> {
-  await requireManager();
+export async function moveDayTaskAction(formData: FormData): Promise<void | RateLimited> {
+  const user = await requireManager();
+  const limited = await contentLimit(user, "moveDayTask");
+  if (limited) return limited;
   const id = readInt(formData.get("marathonId"));
   const dayId = readInt(formData.get("dayId"));
   const taskId = readInt(formData.get("taskId"));
@@ -662,8 +674,10 @@ export async function moveDayTaskAction(formData: FormData): Promise<void> {
   redirect(adminPath(id));
 }
 
-export async function saveDayTaskEditAction(formData: FormData): Promise<void> {
-  await requireManager();
+export async function saveDayTaskEditAction(formData: FormData): Promise<void | RateLimited> {
+  const user = await requireManager();
+  const limited = await contentLimit(user, "saveDayTaskEdit");
+  if (limited) return limited;
   const id = readInt(formData.get("marathonId"));
   const dayId = readInt(formData.get("dayId"));
   const taskId = readInt(formData.get("taskId"));

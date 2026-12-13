@@ -22,11 +22,14 @@ import {
   type ThemeLevelRule,
 } from "@/modules/testing/themeLevelMatch";
 import clsx from "clsx";
+import {
+  runServerAction,
+  useGuardedFormAction,
+  useRateLimitToast,
+} from "@/components/ui/RateLimitToast/RateLimitToast";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import {
   useActionState,
-  useEffect,
   useMemo,
   useState,
   useTransition,
@@ -269,7 +272,8 @@ export function ThemeLevelsPanel({
   marks: ThemeTaskMark[];
 }) {
   const t = useTranslations("AdminContent");
-  const router = useRouter();
+  const { notify, toast } = useRateLimitToast();
+  const guardedDelete = useGuardedFormAction(deleteThemeLevelAction, notify);
   const [name, setName] = useState("");
   const [drafts, setDrafts] = useState<LevelRuleDraft[]>(() => blankDrafts(params));
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -294,15 +298,10 @@ export function ThemeLevelsPanel({
   const [updatePending, startUpdate] = useTransition();
   const [movePending, startMove] = useTransition();
   const [deleteState, deleteAction, deletePending] = useActionState(
-    deleteThemeLevelAction,
+    guardedDelete,
     IDLE,
   );
   const busy = createPending || updatePending || deletePending || movePending;
-
-  useEffect(() => {
-    if (deleteState.status !== "success") return;
-    router.refresh();
-  }, [deleteState, router]);
 
   const savedCounts = useMemo(() => {
     const counts = new Map<number, number>();
@@ -318,15 +317,18 @@ export function ThemeLevelsPanel({
     setCreateError(null);
     setCreated(false);
     startCreate(async () => {
-      const result = await createThemeLevelAction(IDLE, data);
-      if (result.status === "error") {
-        setCreateError(result.code);
+      const outcome = await runServerAction(
+        () => createThemeLevelAction(IDLE, data),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "error") {
+        setCreateError(outcome.value.code);
         return;
       }
       setName("");
       setDrafts(blankDrafts(params));
       setCreated(true);
-      router.refresh();
     });
   }
 
@@ -336,26 +338,31 @@ export function ThemeLevelsPanel({
     setUpdateError(null);
     setUpdated(false);
     startUpdate(async () => {
-      const result = await updateThemeLevelAction(IDLE, data);
-      if (result.status === "error") {
-        setUpdateError(result.code);
+      const outcome = await runServerAction(
+        () => updateThemeLevelAction(IDLE, data),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "error") {
+        setUpdateError(outcome.value.code);
         return;
       }
       setEditingId(null);
       setUpdated(true);
-      router.refresh();
     });
   }
 
   function move(levelId: number, direction: "up" | "down") {
     setMoveError(null);
     startMove(async () => {
-      const result = await moveThemeLevelAction(themeId, levelId, direction);
-      if (result.status === "error") {
-        setMoveError(result.code);
-        return;
+      const outcome = await runServerAction(
+        () => moveThemeLevelAction(themeId, levelId, direction),
+        notify,
+      );
+      if (!outcome.ok) return;
+      if (outcome.value.status === "error") {
+        setMoveError(outcome.value.code);
       }
-      router.refresh();
     });
   }
 
@@ -367,6 +374,7 @@ export function ThemeLevelsPanel({
 
   return (
     <div className={css.paramsBlock}>
+      {toast}
       <h3 id={`theme-levels-${themeId}`} className={css.panelTitle}>
         {t("levelsTitle")}
       </h3>

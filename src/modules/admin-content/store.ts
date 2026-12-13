@@ -820,6 +820,96 @@ export async function updateQuizTaskDifficulty(
   }
 }
 
+function uniqueTaskIds(taskIds: number[]): number[] {
+  const ids: number[] = [];
+  for (const taskId of taskIds) {
+    if (!Number.isInteger(taskId) || taskId <= 0) {
+      throw new AdminContentError("Invalid task.", "invalid_input");
+    }
+    if (!ids.includes(taskId)) ids.push(taskId);
+  }
+  if (ids.length === 0) {
+    throw new AdminContentError("Invalid task.", "invalid_input");
+  }
+  return ids;
+}
+
+/**
+ * One transaction, one UPDATE. Missing ids are skipped. None left → not_found.
+ * Role checks stay in the action, same as the single-task write.
+ */
+async function writeTasksInOneTransaction(
+  taskIds: number[],
+  label: string,
+  statement: (placeholders: string) => string,
+  leadingParams: unknown[],
+  deps: { getConnection: () => Promise<SqlConnection> },
+): Promise<number> {
+  const ids = uniqueTaskIds(taskIds);
+  const placeholders = ids.map(() => "?").join(", ");
+  const connection = await deps.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute(statement(placeholders), [...leadingParams, ...ids]);
+    const rows = await connection.query<{ id: number }>(
+      `SELECT id FROM quiz_tasks WHERE id IN (${placeholders})`,
+      ids,
+    );
+    if (rows.length === 0) {
+      throw new AdminContentError("Task not found.", "not_found");
+    }
+    await connection.commit();
+    return rows.length;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch {
+      // The connection may already be rolled back.
+    }
+    if (error instanceof AdminContentError) throw error;
+    console.error(`${label}: unexpected database error`, error);
+    throw new AdminContentError("Database operation failed.", "db_error");
+  } finally {
+    connection.release();
+  }
+}
+
+export async function updateQuizTasksDifficulty(
+  taskIds: number[],
+  difficulty: number,
+  deps: { getConnection: () => Promise<SqlConnection> } = {
+    getConnection: loadDefaultConnection,
+  },
+): Promise<number> {
+  if (!Number.isInteger(difficulty) || difficulty < MIN_DIFFICULTY) {
+    throw new AdminContentError("Invalid difficulty.", "invalid_input");
+  }
+  return writeTasksInOneTransaction(
+    taskIds,
+    "updateQuizTasksDifficulty",
+    (placeholders) =>
+      `UPDATE quiz_tasks SET difficulty = ? WHERE id IN (${placeholders})`,
+    [difficulty],
+    deps,
+  );
+}
+
+export async function publishQuizTasks(
+  taskIds: number[],
+  deps: { getConnection: () => Promise<SqlConnection> } = {
+    getConnection: loadDefaultConnection,
+  },
+): Promise<number> {
+  return writeTasksInOneTransaction(
+    taskIds,
+    "publishQuizTasks",
+    (placeholders) =>
+      `UPDATE quiz_tasks SET status = 'published' WHERE id IN (${placeholders})`,
+    [],
+    deps,
+  );
+}
+
 async function unlinkAndDeleteQuizTask(
   connection: SqlConnection,
   taskId: number,

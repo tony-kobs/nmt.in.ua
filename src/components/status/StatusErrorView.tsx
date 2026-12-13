@@ -3,7 +3,9 @@
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { attemptSkewReload } from "@/lib/deploymentSkew";
 import { StatusScene } from "@/components/status/StatusScene";
+import { thrownRateLimitSeconds } from "@/lib/rateLimit";
 import {
+  rateLimitLead,
   readStatusLocaleFromCookie,
   statusCopy,
 } from "@/i18n/statusPages";
@@ -46,6 +48,11 @@ export function StatusErrorView({
   }, [error]);
 
   const copy = useMemo(() => statusCopy(locale), [locale]);
+  const seconds = thrownRateLimitSeconds(error);
+  const message =
+    seconds == null
+      ? null
+      : { title: copy.rateLimited.title, lead: rateLimitLead(locale, seconds) };
 
   return (
     <StatusScene
@@ -54,6 +61,7 @@ export function StatusErrorView({
       layout={layout}
       reset={reset}
       digest={error.digest}
+      message={message}
     />
   );
 }

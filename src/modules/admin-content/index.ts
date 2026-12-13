@@ -37,10 +37,12 @@ export {
   getNeighborTaskIds,
   createQuizTask,
   publishQuizTask,
+  publishQuizTasks,
   updateQuizTask,
   deleteQuizTask,
   deleteQuizTasks,
   updateQuizTaskDifficulty,
+  updateQuizTasksDifficulty,
   updateThemeDifficultyGuide,
 } from "./store";
 export {
@@ -72,4 +74,6 @@ export {
   moveThemeLevelAction,
   generateSimilarTasksAction,
   publishQuizTaskAction,
+  publishQuizTasksAction,
+  updateQuizTasksDifficultyAction,
 } from "./actions";

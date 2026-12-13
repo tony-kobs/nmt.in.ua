@@ -19,6 +19,10 @@ import type {
 } from "@/modules/admin-content/types";
 import { toAdminInput } from "@/modules/admin-content/mathField";
 import { MIN_DIFFICULTY } from "@/modules/content-import/schema";
+import {
+  useGuardedFormAction,
+  useRateLimitToast,
+} from "@/components/ui/RateLimitToast/RateLimitToast";
 import { Select } from "@/components/ui/Select";
 import { GenerateSimilarNotice } from "@/components/admin/GenerateSimilarNotice";
 import css from "./AdminTaskForm.module.css";
@@ -102,20 +106,24 @@ export function AdminTaskForm({
 }: AdminTaskFormProps) {
   const t = useTranslations("AdminContent");
   const router = useRouter();
+  const { notify, toast } = useRateLimitToast();
+  const guardedSave = useGuardedFormAction(saveQuizTaskAction, notify);
+  const guardedGenerate = useGuardedFormAction(generateSimilarTasksAction, notify);
+  const guardedPublish = useGuardedFormAction(publishQuizTaskAction, notify);
   const [form, setForm] = useState<FormValues>(() =>
     task ? valuesFromTask(task) : emptyValues(themeId),
   );
 
   const [saveState, saveAction, savePending] = useActionState(
-    saveQuizTaskAction,
+    guardedSave,
     SAVE_INITIAL,
   );
   const [generateState, generateAction, generatePending] = useActionState(
-    generateSimilarTasksAction,
+    guardedGenerate,
     GENERATE_INITIAL,
   );
   const [publishState, publishAction, publishPending] = useActionState(
-    publishQuizTaskAction,
+    guardedPublish,
     PUBLISH_INITIAL,
   );
 
@@ -124,16 +132,8 @@ export function AdminTaskForm({
 
     if (saveState.mode === "create") {
       router.replace(`/tasks/${saveState.task.id}`);
-      return;
     }
-
-    router.refresh();
   }, [saveState, router]);
-
-  useEffect(() => {
-    if (generateState.status !== "success" && publishState.status !== "success") return;
-    router.refresh();
-  }, [generateState, publishState, router]);
 
   const listHref =
     form.themeId && Number(form.themeId) > 0
@@ -152,6 +152,7 @@ export function AdminTaskForm({
 
   return (
     <div className={css.shell}>
+      {toast}
       <div className={css.navRow}>
         <Link href={listHref} className={css.backLink}>
           ← {t("back")}

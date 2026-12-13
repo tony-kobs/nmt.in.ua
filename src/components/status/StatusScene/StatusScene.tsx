@@ -20,6 +20,8 @@ type StatusSceneProps = {
   layout?: "page" | "embed";
   reset?: () => void;
   digest?: string;
+  /** Replaces the variant title and lead. Used when a 429 reaches this page. */
+  message?: { title: string; lead: string } | null;
 };
 
 export function StatusScene({
@@ -28,6 +30,7 @@ export function StatusScene({
   layout = "page",
   reset,
   digest,
+  message = null,
 }: StatusSceneProps) {
   const regionRef = useRef<HTMLElement>(null);
 
@@ -87,14 +90,14 @@ export function StatusScene({
           </p>
           {variant === "loading" ? (
             <p id="status-title" className={css.title}>
-              {pack.title}
+              {message?.title ?? pack.title}
             </p>
           ) : (
             <h1 id="status-title" className={css.title}>
-              {pack.title}
+              {message?.title ?? pack.title}
             </h1>
           )}
-          <p className={css.lead}>{pack.lead}</p>
+          <p className={css.lead}>{message?.lead ?? pack.lead}</p>
           {art && "imageAlt" in pack ? (
             <figure className={css.art}>
               {/* Direct file: the 500 page still shows the drawing if the optimizer rejects the url. */}

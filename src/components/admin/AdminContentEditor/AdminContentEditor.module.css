@@ -226,6 +226,26 @@
   font-size: var(--fs-small);
 }
 
+.bulkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.bulkForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.bulkDifficulty {
+  display: inline-flex;
+  margin: 0;
+}
+
 .bulkDeleteBtn {
   display: inline-flex;
   align-items: center;
